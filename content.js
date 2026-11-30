@@ -1363,133 +1363,6 @@
   };
 
   // ========== APNG → GIF 转换 ==========
-  const quantize = (rgbaData, width, height) => {
-    const colors = [];
-    for (let i = 0; i < rgbaData.length; i += 4) {
-      const a = rgbaData[i + 3];
-      if (a >= 128) {
-        colors.push({
-          r: rgbaData[i],
-          g: rgbaData[i + 1],
-          b: rgbaData[i + 2],
-        });
-      }
-    }
-
-    if (colors.length === 0) {
-      return {
-        palette: [[0, 0, 0]],
-        indexOf: () => 0,
-      };
-    }
-
-    const medianCut = (boxes, depth) => {
-      if (depth === 0 || boxes.length >= 255) {
-        return boxes;
-      }
-
-      let maxBox = boxes[0];
-      let maxRange = 0;
-      for (const box of boxes) {
-        let minR = 255,
-          maxR = 0,
-          minG = 255,
-          maxG = 0,
-          minB = 255,
-          maxB = 0;
-        for (const c of box) {
-          minR = Math.min(minR, c.r);
-          maxR = Math.max(maxR, c.r);
-          minG = Math.min(minG, c.g);
-          maxG = Math.max(maxG, c.g);
-          minB = Math.min(minB, c.b);
-          maxB = Math.max(maxB, c.b);
-        }
-        const range = Math.max(maxR - minR, maxG - minG, maxB - minB);
-        if (range > maxRange) {
-          maxRange = range;
-          maxBox = box;
-        }
-      }
-
-      if (maxBox.length <= 1 || maxRange === 0) {
-        return boxes;
-      }
-
-      let minR = 255,
-        maxR = 0,
-        minG = 255,
-        maxG = 0,
-        minB = 255,
-        maxB = 0;
-      for (const c of maxBox) {
-        minR = Math.min(minR, c.r);
-        maxR = Math.max(maxR, c.r);
-        minG = Math.min(minG, c.g);
-        maxG = Math.max(maxG, c.g);
-        minB = Math.min(minB, c.b);
-        maxB = Math.max(maxB, c.b);
-      }
-      const rRange = maxR - minR;
-      const gRange = maxG - minG;
-      const bRange = maxB - minB;
-
-      let sortKey = "r";
-      if (gRange >= rRange && gRange >= bRange) sortKey = "g";
-      if (bRange >= rRange && bRange >= gRange) sortKey = "b";
-
-      maxBox.sort((a, b) => a[sortKey] - b[sortKey]);
-
-      const mid = Math.floor(maxBox.length / 2);
-      const newBoxes = boxes.filter((b) => b !== maxBox);
-      newBoxes.push(maxBox.slice(0, mid));
-      newBoxes.push(maxBox.slice(mid));
-
-      return medianCut(newBoxes, depth - 1);
-    };
-
-    const boxes = medianCut([colors], 8);
-
-    const palette = [];
-    for (const box of boxes) {
-      let r = 0,
-        g = 0,
-        b = 0;
-      for (const c of box) {
-        r += c.r;
-        g += c.g;
-        b += c.b;
-      }
-      palette.push([
-        Math.round(r / box.length),
-        Math.round(g / box.length),
-        Math.round(b / box.length),
-      ]);
-    }
-
-    while (palette.length > 255) {
-      palette.pop();
-    }
-
-    const indexOf = (r, g, b) => {
-      let minDist = Infinity;
-      let index = 0;
-      for (let i = 0; i < palette.length; i++) {
-        const pr = palette[i][0],
-          pg = palette[i][1],
-          pb = palette[i][2];
-        const dist = (r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2;
-        if (dist < minDist) {
-          minDist = dist;
-          index = i;
-        }
-      }
-      return index;
-    };
-
-    return { palette, indexOf };
-  };
-
   const apngToGif = async (apngBlob) => {
     try {
       const arrayBuffer = await apngBlob.arrayBuffer();
@@ -1601,40 +1474,38 @@
   };
 
   // ========== 下载逻辑 ==========
-  const downloadFile = async (url, filename) => {
-    return new Promise((resolve, reject) => {
-      chrome.runtime.sendMessage(
-        { action: "download", url: url, filename: filename },
-        (response) => {
-          if (chrome.runtime.lastError) {
-            reject(new Error(chrome.runtime.lastError.message));
-          } else if (response && response.success) {
-            resolve(response);
-          } else {
-            reject(new Error(response?.error || "Unknown error"));
-          }
-        },
-      );
+  // MV3 service worker 可能在下载完成前被回收，导致 sendResponse 永不触发。
+  // 加超时兜底，保证按钮不会永久卡在“下载中”，失败项会被标出供重试。
+  const DOWNLOAD_ACK_TIMEOUT = 3 * 60 * 1000;
+
+  const sendWithTimeout = (message) =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error("download acknowledgement timeout"));
+      }, DOWNLOAD_ACK_TIMEOUT);
+      chrome.runtime.sendMessage(message, (response) => {
+        clearTimeout(timer);
+        if (chrome.runtime.lastError) {
+          reject(new Error(chrome.runtime.lastError.message));
+        } else if (response && response.success) {
+          resolve(response);
+        } else {
+          reject(new Error(response?.error || "Unknown error"));
+        }
+      });
     });
+
+  const downloadFile = async (url, filename) => {
+    return sendWithTimeout({ action: "download", url, filename });
   };
 
   const downloadBlob = async (blob, filename) => {
     const blobUrl = URL.createObjectURL(blob);
-    return new Promise((resolve, reject) => {
-      chrome.runtime.sendMessage(
-        { action: "downloadBlob", blobUrl: blobUrl, filename: filename },
-        (response) => {
-          URL.revokeObjectURL(blobUrl);
-          if (chrome.runtime.lastError) {
-            reject(new Error(chrome.runtime.lastError.message));
-          } else if (response && response.success) {
-            resolve(response);
-          } else {
-            reject(new Error(response?.error || "Unknown error"));
-          }
-        },
-      );
-    });
+    try {
+      return await sendWithTimeout({ action: "downloadBlob", blobUrl, filename });
+    } finally {
+      URL.revokeObjectURL(blobUrl);
+    }
   };
 
   const downloadSelected = async () => {
@@ -1717,9 +1588,7 @@
           try {
             if (convertToGif) {
               btn.textContent = `${TEXT.converting} ${i + 1}/${totalItems}`;
-              const response = await fetch(data.animationUrl, {
-                headers: { Referer: "https://store.line.me/" },
-              });
+              const response = await fetch(data.animationUrl);
               if (!response.ok) {
                 throw new Error(
                   `HTTP ${response.status}: ${response.statusText}`,

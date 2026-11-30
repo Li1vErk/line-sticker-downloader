@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "LINE Sticker Downloader",
+    "description": "Extension name"
+  },
+  "extDescription": {
+    "message": "Select and download LINE Store stickers and emojis. Supports PNG, APNG, and optional in-browser GIF conversion.",
+    "description": "Extension description"
+  }
+}

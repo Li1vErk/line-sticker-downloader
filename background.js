@@ -1,4 +1,7 @@
 // 存储待完成的下载任务：downloadId -> { sendResponse, filename }
+// 注意：MV3 service worker 空闲时会被浏览器终止，此 Map 不跨 worker 生命周期持久。
+// 若 worker 在下载完成前重启，onChanged 回调里将找不到对应条目 —— 此时直接忽略，
+// content.js 侧的下载 Promise 设有超时兜底，不会因此永久卡住。
 const pendingDownloads = new Map();
 
 // 监听下载状态变化
@@ -29,19 +32,6 @@ chrome.downloads.onChanged.addListener((delta) => {
     pendingDownloads.delete(downloadId);
   }
 });
-
-// 清理超时任务（防止内存泄漏）
-setInterval(() => {
-  const now = Date.now();
-  for (const [id, pending] of pendingDownloads.entries()) {
-    if (now - pending.startTime > 5 * 60 * 1000) {
-      // 5分钟超时
-      console.warn("Download timeout:", id, pending.filename);
-      pending.sendResponse({ success: false, error: "timeout" });
-      pendingDownloads.delete(id);
-    }
-  }
-}, 30 * 1000);
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "download") {

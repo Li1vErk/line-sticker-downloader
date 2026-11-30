@@ -8,6 +8,20 @@ Select the items you want, download them directly, and optionally convert animat
 
 This is an independent, non-commercial personal research project created to explore browser extension development, web resource handling, and client-side image processing.
 
+## Quick Start
+
+If the downloader does not appear to do anything, check these first:
+
+1. Open a **supported product page** — `https://store.line.me/stickershop/product/...` or `https://store.line.me/emojishop/product/...`. Other LINE pages (home, search, blog) are not supported.
+2. Wait until the **sticker grid has loaded**, then look for the small **"LINE Downloader" bubble** on the page. It can be dragged and snaps to the nearest screen edge, so it may be tucked away at a corner.
+3. **Click the bubble to expand the panel.** Opening the panel automatically enables download mode and adds a checkbox to each sticker.
+4. Tick the stickers you want, pick a content type (**Static Only / Animated Only / Both**), optionally enable **Convert animation to GIF**, then click **Download Selected**.
+5. Watch the button for progress (`n/total`, then a percentage). A successful item is unchecked automatically; a failed one stays checked and turns orange.
+
+> **Demo screenshots / GIF:** TODO — add a short capture of the bubble, the checkbox grid, and the download progress (e.g. `docs/demo.gif`) so new users can see the flow at a glance.
+
+If nothing happens at all, reload the page once and make sure the extension is enabled for the current site.
+
 ## Features
 
 ### Selective Download
@@ -63,7 +77,7 @@ The interface is designed to keep the LINE Store page mostly unobstructed when t
 
 ### Multi-language UI
 
-The interface currently supports:
+The in-page interface supports five languages:
 
 - 简体中文
 - 繁體中文
@@ -72,6 +86,8 @@ The interface currently supports:
 - 한국어
 
 The selected language is saved locally in the browser.
+
+**Note:** the five languages above are built into the injected panel (`content.js`). The extension name and store description come from `manifest.json` via `_locales`, which currently provides `en` and `zh_CN`; other browsers fall back to English for those fields. Panel language is auto-detected from the browser/page language and can be changed in the panel.
 
 ## Why this project?
 
@@ -156,6 +172,10 @@ The conversion pipeline:
 5. Encodes the animation into a GIF Blob.
 6. Sends the resulting Blob to the background service worker for download.
 
+## Download Location
+
+Downloads are saved into a folder inside your browser's default download directory (see [File Naming](#file-naming)). To change the base location, change the browser's own download folder setting.
+
 ## File Naming
 
 Downloaded content is organized using the detected product name and author name when available.
@@ -167,17 +187,15 @@ StickerPack_Author/
 ├── 01_STICKER_ID.png
 ├── 02_STICKER_ID.png
 └── ...
-````
+```
 
-For animated resources:
+For animated resources with GIF conversion enabled:
 
 ```text
 StickerPack_Author/
 ├── 01_STICKER_ID.gif
 └── ...
 ```
-
-when GIF conversion is enabled.
 
 Otherwise, the original animated resource is downloaded using an `_ANIMATION.png` suffix.
 
@@ -189,7 +207,7 @@ APNG → GIF conversion is performed locally in the browser.
 
 The current implementation does not include an analytics or telemetry service.
 
-The extension operates on supported LINE Store product pages and requests the permissions required for downloading files and accessing the LINE Store / LINE sticker CDN resources specified in `manifest.json`.
+The extension operates on supported LINE Store product pages and requests only the permissions required for downloading files and accessing the LINE Store / LINE sticker CDN resources specified in `manifest.json`.
 
 Users should review the source code and requested permissions before installation.
 
@@ -197,29 +215,27 @@ Users should review the source code and requested permissions before installatio
 
 This extension is currently intended for local installation in Chromium-based browsers rather than distribution through an extension store.
 
+Source code: [github.com/Li1vErk/line-sticker-downloader](https://github.com/Li1vErk/line-sticker-downloader)
+
 ### Chrome / Edge
 
-1.  Download or clone this repository.
-    
-2.  Open `chrome://extensions/` in Chrome, or the extensions page in another Chromium-based browser.
-    
-3.  Enable **Developer mode**.
-    
-4.  Click **Load unpacked**.
-    
-5.  Select the project directory.
-    
-6.  Open a supported LINE Store sticker or emoji product page.
-    
-7.  The downloader bubble should appear automatically.
-    
+1. Download or clone this repository (or grab a ZIP from the Releases page).
+2. Open `chrome://extensions/` in Chrome, or `edge://extensions/` in Edge.
+3. Enable **Developer mode**.
+4. Click **Load unpacked**.
+5. Select the project directory (the folder that contains `manifest.json`).
+6. Open a supported LINE Store sticker or emoji product page.
+7. The downloader bubble should appear automatically once the sticker grid has loaded.
 
-The extension currently uses Manifest V3.
+The extension uses Manifest V3.
 
 ## Project Structure
 
 ```text
 line-sticker-downloader/
+├── _locales/
+│   ├── en/messages.json
+│   └── zh_CN/messages.json
 ├── icons/
 │   ├── icon16.png
 │   ├── icon48.png
@@ -234,10 +250,13 @@ line-sticker-downloader/
 ├── content.js
 ├── manifest.json
 ├── README.md
+├── README.zh-CN.md
 ├── LICENSE
 ├── THIRD_PARTY_LICENSES.md
 └── .gitignore
 ```
+
+> The `demo/` directory contains standalone probes and is not part of the extension itself.
 
 ## Browser Compatibility
 
@@ -250,20 +269,14 @@ line-sticker-downloader/
 
 ## Known Limitations
 
--   GIF supports only 1-bit transparency, so semi-transparent edges may not look identical to the original APNG.
-    
--   GIF color quantization may introduce slight color shifts, especially in images with gradients or complex colors.
-    
--   Large animated stickers may take noticeable time to convert.
-    
--   Animated conversion requires the corresponding APNG resource to be accessible.
-    
--   The extension depends on the current structure of LINE Store pages and may require updates if the website changes.
-    
--   GIF generally preserves less color and transparency information than APNG.
-    
--   The extension is currently designed for the supported LINE Store sticker and emoji product page formats defined in `manifest.json`.
-    
+- GIF supports only 1-bit transparency, so semi-transparent edges may not look identical to the original APNG.
+- GIF color quantization may introduce slight color shifts, especially in images with gradients or complex colors.
+- Large animated stickers may take noticeable time to convert; the button stays in `Converting to GIF` state during this period.
+- Animated conversion requires the corresponding APNG resource to be accessible.
+- Downloads are processed **one item at a time** with a short delay between them. A large pack can take a while — please let the current item finish before closing the tab.
+- If LINE changes the page structure, the extension reads sticker data from a `data-preview` attribute on each item. If that attribute is missing, items are silently skipped; a page reload or an extension update is then required.
+- Panel language and bubble position are stored in browser `localStorage`; clearing site data will reset them.
+- The extension is designed for the supported LINE Store sticker and emoji product page formats defined in `manifest.json`.
 
 ## Legal & Ethical Guidelines
 
@@ -273,31 +286,20 @@ Please respect the copyright and licensing terms applicable to sticker and emoji
 
 ### Recommended
 
--   Use the project to study browser extension development and client-side image processing.
-    
--   Keep downloaded content for uses permitted by the applicable rights and platform rules.
-    
--   Purchase stickers through official channels when you want to support their creators.
-    
--   Preserve creator attribution where applicable.
-    
+- Use the project to study browser extension development and client-side image processing.
+- Keep downloaded content for uses permitted by the applicable rights and platform rules.
+- Purchase stickers through official channels when you want to support their creators.
+- Preserve creator attribution where applicable.
 
 ### Do Not
 
--   Redistribute downloaded sticker or emoji files without authorization.
-    
--   Upload downloaded content to public resource sites.
-    
--   Sell or commercially exploit copyrighted content without permission.
-    
--   Use the extension to circumvent payment, authentication, access controls, or other technical restrictions.
-    
--   Perform automated mass downloading that unnecessarily burdens LINE's services.
-    
--   Remove creator attribution or watermarks for redistribution.
-    
--   Present downloaded artwork as your own work.
-    
+- Redistribute downloaded sticker or emoji files without authorization.
+- Upload downloaded content to public resource sites.
+- Sell or commercially exploit copyrighted content without permission.
+- Use the extension to circumvent payment, authentication, access controls, or other technical restrictions.
+- Perform automated mass downloading that unnecessarily burdens LINE's services.
+- Remove creator attribution or watermarks for redistribution.
+- Present downloaded artwork as your own work.
 
 This project is not affiliated with, endorsed by, or associated with LINE Corporation.
 
@@ -305,24 +307,19 @@ This project is not affiliated with, endorsed by, or associated with LINE Corpor
 
 This project includes or incorporates code from several open-source projects and implementations:
 
--   **UPNG.js** — APNG decoding
-    
--   **jsgif / GIFEncoder** — GIF encoding
-    
--   **LZWEncoder** — GIF LZW compression
-    
--   **NeuQuant** — color quantization
-    
--   **pako** — zlib / DEFLATE processing
-    
+- **UPNG.js** — APNG decoding
+- **jsgif / GIFEncoder** — GIF encoding
+- **LZWEncoder** — GIF LZW compression
+- **NeuQuant** — color quantization
+- **pako** — zlib / DEFLATE processing
 
-See [`THIRD_PARTY_LICENSES.md`](https://chatgpt.com/g/g-p-6a9049feac7081919da1988d2ce463bc-linetie-tu-xia-zai-qi/c/THIRD_PARTY_LICENSES.md) for license information and attribution details.
+See [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) for license information and attribution details.
 
 The licenses of third-party components remain applicable to their respective code.
 
 ## License
 
-The original code of this project is released under the license specified in [`LICENSE`](https://chatgpt.com/g/g-p-6a9049feac7081919da1988d2ce463bc-linetie-tu-xia-zai-qi/c/LICENSE).
+The original code of this project is released under the [MIT License](LICENSE).
 
 **Important:** The project license applies to this project's source code only. It does not grant any rights to sticker artwork, emoji artwork, character designs, or other third-party content accessed through the extension.
 
@@ -332,21 +329,17 @@ Such content remains subject to the rights of its respective creators, publisher
 
 This project uses or incorporates work from:
 
--   [UPNG.js](https://github.com/photopea/UPNG.js) by Photopea
-    
--   [jsgif](https://github.com/antimatter15/jsgif)
-    
--   NeuQuant by Anthony Dekker
-    
--   pako by Vitaly Puzrin and its contributors
-    
+- [UPNG.js](https://github.com/photopea/UPNG.js) by Photopea
+- [jsgif](https://github.com/antimatter15/jsgif)
+- NeuQuant by Anthony Dekker
+- pako by Vitaly Puzrin and its contributors
 
-Please refer to the individual projects and [`THIRD_PARTY_LICENSES.md`](https://chatgpt.com/g/g-p-6a9049feac7081919da1988d2ce463bc-linetie-tu-xia-zai-qi/c/THIRD_PARTY_LICENSES.md) for their respective licenses and attribution requirements.
+Please refer to the individual projects and [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) for their respective licenses and attribution requirements.
 
-* * *
+---
 
 **Status:** Personal research project / experimental browser extension
 
-**Version:** 1.4.0
+**Version:** 1.4.1
 
-**Last updated:** 2026-08-28
+**Last updated:** 2026-11-30
