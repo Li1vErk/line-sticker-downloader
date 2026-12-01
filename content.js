@@ -168,6 +168,8 @@
   let selectedTypes = "both";
   let convertToGif = false;
   let lastCheckedIndex = -1;
+  // 分段控件在面板隐藏时量不到宽度，展开/换语言后需要补一次定位
+  let syncTypeSegment = null;
 
   // ========== 已下载标记（当前页面会话，刷新清除）==========
   const downloadedMap = new Map(); // stickerId -> Set(['png', 'gif'])
@@ -222,8 +224,8 @@
       if (bubble) bubble.classList.add("mode-on");
       if (statusText) statusText.textContent = TEXT.disableMode;
       if (statusDot) {
-        statusDot.style.background = "#00c853";
-        statusDot.style.boxShadow = "0 0 6px #00c853";
+        statusDot.style.background = "var(--lc-on-deep)";
+        statusDot.style.boxShadow = "0 0 6px var(--lc-on-deep)";
       }
     } else {
       removeCheckboxes();
@@ -327,6 +329,9 @@
           panel.style.opacity = "1";
           panel.style.transform = "translateY(0)";
           panel.style.pointerEvents = "auto";
+          // 面板可见后再给分段控件定位（隐藏时量不到宽度）
+          if (syncTypeSegment) syncTypeSegment();
+          popPanel(panel);
         });
       });
     }
@@ -404,7 +409,7 @@
                 width: 18px;
                 height: 18px;
                 cursor: pointer;
-                accent-color: #667eea;
+                accent-color: var(--lc-accent-strong);
                 margin: 0;
             `;
 
@@ -464,7 +469,7 @@
                 z-index: 101;
                 font-size: 10px;
                 font-weight: bold;
-                color: #00c853;
+                color: var(--lc-downloaded);
                 background: rgba(255,255,255,0.95);
                 padding: 2px 5px;
                 border-radius: 4px;
@@ -511,7 +516,7 @@
       li.style.zIndex = "20";
     } else if (checked) {
       li.style.boxShadow =
-        "0 0 0 3px #667eea, 0 4px 16px rgba(102, 126, 234, 0.35)";
+        "0 0 0 3px var(--lc-accent-strong), 0 4px 16px rgba(95, 119, 214, 0.45)";
       li.style.transform = "scale(1.03)";
       li.style.transition = "all 0.2s ease";
       li.style.borderRadius = "10px";
@@ -756,7 +761,7 @@
             background: white;
             border-radius: 50px;
             padding: 10px 18px;
-            box-shadow: 0 4px 20px rgba(102, 126, 234, 0.25), 0 2px 8px rgba(0,0,0,0.08);
+            box-shadow: 0 4px 20px rgba(148, 168, 255, 0.32), 0 2px 8px rgba(0,0,0,0.08);
             display: flex;
             align-items: center;
             gap: 10px;
@@ -771,7 +776,7 @@
     iconWrap.style.cssText = `
             width: 32px;
             height: 32px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, var(--lc-bubble-off-1) 0%, var(--lc-bubble-off-2) 100%);
             border-radius: 50%;
             display: flex;
             align-items: center;
@@ -780,7 +785,7 @@
             transition: background 0.3s ease;
         `;
     iconWrap.innerHTML = `
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="filter: drop-shadow(0 1px 1.5px rgba(74,64,120,0.45));">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                 <polyline points="7 10 12 15 17 10"/>
                 <line x1="12" y1="15" x2="12" y2="3"/>
@@ -831,7 +836,7 @@
             max-width: 320px;
             opacity: 0;
             transform: translateY(10px);
-            transition: opacity 0.25s ease, transform 0.25s ease;
+            transition: opacity 0.18s ease, transform 0.18s ease;
             pointer-events: none;
         `;
 
@@ -906,10 +911,10 @@
             align-items: center;
             gap: 8px;
             padding: 8px 12px;
-            background: #f0f4ff;
+            background: var(--lc-accent-soft);
             border-radius: 10px;
             font-size: 12px;
-            color: #667eea;
+            color: var(--lc-accent-strong);
         `;
     statusRow.innerHTML = `
             <span id="line-status-dot" style="width:8px;height:8px;border-radius:50%;background:#ccc;display:inline-block;transition:all 0.3s;"></span>
@@ -921,7 +926,7 @@
     modeBtn.id = "line-mode-toggle";
     modeBtn.textContent = TEXT.enableMode;
     modeBtn.style.cssText = `
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, var(--lc-accent) 0%, var(--lc-accent-2) 100%);
             color: white;
             border: none;
             border-radius: 10px;
@@ -956,7 +961,7 @@
     const selectCount = document.createElement("span");
     selectCount.id = "line-select-count";
     selectCount.textContent = "已选 0 / 0";
-    selectCount.style.cssText = "font-size: 12px; color: #667eea;";
+    selectCount.style.cssText = "font-size: 12px; color: var(--lc-accent-strong);";
     selectHeader.appendChild(selectTitle);
     selectHeader.appendChild(selectCount);
     controls.appendChild(selectHeader);
@@ -1008,38 +1013,19 @@
 
     const hasAnimatedStickers = hasAnimation();
 
-    const typeLabel = document.createElement("div");
-    typeLabel.textContent = "下载类型";
-    typeLabel.style.cssText =
-      "font-size: 13px; font-weight: 600; color: #333; margin-top: 4px;";
-    controls.appendChild(typeLabel);
-
-    const typeRow = document.createElement("div");
-    typeRow.style.cssText = "display: flex; gap: 4px; flex-wrap: wrap;";
-
-    let typeStatic, typeAnimated, typeBoth;
-
-    if (hasAnimatedStickers) {
-      typeStatic = createTypeBtn(TEXT.downloadStatic, "static", controls);
-      typeAnimated = createTypeBtn(TEXT.downloadAnimated, "animated", controls);
-      typeBoth = createTypeBtn(TEXT.downloadBoth, "both", controls);
-
-      typeAnimated.classList.add("active-type");
-      typeAnimated.style.background = "#667eea";
-      typeAnimated.style.color = "white";
-      selectedTypes = "animated";
-    } else {
-      typeStatic = createTypeBtn(TEXT.downloadStatic, "static", controls);
-      typeStatic.classList.add("active-type");
-      typeStatic.style.background = "#667eea";
-      typeStatic.style.color = "white";
-      selectedTypes = "static";
-    }
-
-    typeRow.appendChild(typeStatic);
-    if (typeAnimated) typeRow.appendChild(typeAnimated);
-    if (typeBoth) typeRow.appendChild(typeBoth);
-    controls.appendChild(typeRow);
+    // ===== 下载类型：三格分段 + 焦糖流指示块 =====
+    const typeSeg = createTypeSegment(
+      hasAnimatedStickers
+        ? [
+            { key: "static", label: TEXT.downloadStatic },
+            { key: "animated", label: TEXT.downloadAnimated },
+            { key: "both", label: TEXT.downloadBoth },
+          ]
+        : [{ key: "static", label: TEXT.downloadStatic }],
+      controls,
+    );
+    controls.appendChild(typeSeg.wrap);
+    syncTypeSegment = typeSeg.sync;
 
     if (hasAnimatedStickers) {
       const gifOptionRow = document.createElement("div");
@@ -1050,7 +1036,7 @@
       gifCheckbox.type = "checkbox";
       gifCheckbox.id = "line-gif-option";
       gifCheckbox.style.cssText =
-        "width: 16px; height: 16px; cursor: pointer; accent-color: #667eea;";
+        "width: 16px; height: 16px; cursor: pointer; accent-color: var(--lc-accent);";
 
       const gifLabel = document.createElement("label");
       gifLabel.htmlFor = "line-gif-option";
@@ -1116,13 +1102,13 @@
 
       gifCheckbox.checked = true;
       convertToGif = true;
-      gifLabel.style.color = "#667eea";
+      gifLabel.style.color = "var(--lc-accent-strong)";
       gifLabel.style.fontWeight = "bold";
 
       gifCheckbox.addEventListener("change", () => {
         convertToGif = gifCheckbox.checked;
         if (convertToGif) {
-          gifLabel.style.color = "#667eea";
+          gifLabel.style.color = "var(--lc-accent-strong)";
           gifLabel.style.fontWeight = "bold";
         } else {
           gifLabel.style.color = "#666";
@@ -1140,25 +1126,32 @@
     downloadBtn.id = "line-download-btn";
     downloadBtn.textContent = TEXT.downloadSelected;
     downloadBtn.style.cssText = `
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, var(--lc-accent) 0%, var(--lc-accent-2) 100%);
             color: white;
             border: none;
-            border-radius: 10px;
-            padding: 12px;
+            border-radius: 14px;
+            padding: 13px;
             font-size: 14px;
             font-weight: bold;
+            letter-spacing: 0.5px;
             cursor: pointer;
-            transition: all 0.2s;
+            transition: box-shadow 0.2s ease, filter 0.2s ease;
             margin-top: 4px;
+            text-shadow: 0 1px 2px rgba(84, 72, 140, 0.35);
+            box-shadow: 0 4px 14px rgba(148, 168, 255, 0.45);
+            touch-action: manipulation;
         `;
     downloadBtn.addEventListener("mouseenter", () => {
-      downloadBtn.style.filter = "brightness(1.1)";
-      downloadBtn.style.transform = "translateY(-1px)";
+      downloadBtn.style.filter = "brightness(1.03)";
+      downloadBtn.style.boxShadow = "0 6px 18px rgba(148, 168, 255, 0.55)";
     });
     downloadBtn.addEventListener("mouseleave", () => {
       downloadBtn.style.filter = "";
-      downloadBtn.style.transform = "";
+      downloadBtn.style.boxShadow = "0 4px 14px rgba(148, 168, 255, 0.45)";
     });
+    // 布丁按压：按下微缩、松手回弹（参数取自 caramel-pudding 公开值，大按钮 a=0.75）
+    downloadBtn.addEventListener("pointerdown", () => puddingPress(downloadBtn, 0.75));
+    downloadBtn.addEventListener("pointerup", () => puddingRelease(downloadBtn, 0.75));
     downloadBtn.addEventListener("click", downloadSelected);
     controls.appendChild(downloadBtn);
 
@@ -1190,18 +1183,45 @@
     // ========== 全局样式 ==========
     const style = document.createElement("style");
     style.textContent = `
+            /* ===== 主题 token：改配色只改这一块 ===== */
+            /* 必须定义在 :root：勾选框/下载角标/选中描边挂在 LINE 原生
+               贴纸项 .FnStickerPreviewItem 上，不在 #line-bubble-container 内，
+               定义在容器里这些元素取不到变量，会回退成默认样式 */
+            :root {
+                /* 面板主色（你从 demo 里挑的紫粉渐变） */
+                --lc-accent: #94a8ff;
+                --lc-accent-2: #ffc7e2;
+                /* 文字/描边用深一档，保证浅底上的可读性 */
+                --lc-accent-strong: #5f77d6;
+                --lc-accent-deep: #44539e;
+                --lc-accent-soft: #f2f5ff;
+                --lc-accent-soft-border: #e3eaff;
+                /* 分段控件选中底（浅底深字） */
+                --lc-accent-pill: #e8edff;
+                /* 气泡：未开启 / 已开启 */
+                --lc-bubble-off-1: #94a8ff;
+                --lc-bubble-off-2: #ffc7e2;
+                --lc-bubble-on-1: #74d89d;
+                --lc-bubble-on-2: #99f0bd;
+                --lc-on-deep: #45b57f;
+                /* 已下载角标：保留显眼的绿色语义 */
+                --lc-downloaded: #00c853;
+            }
+            /* 分段控件：底色全由糖浆层画，按钮自己透明 */
+            .line-type-btn { -webkit-tap-highlight-color: transparent; }
+            .line-type-btn.active-type { background: transparent !important; }
             #line-bubble-container.expanded #line-panel {
                 display: flex;
             }
             #line-bubble-container.dragging #line-bubble {
                 cursor: grabbing !important;
-                box-shadow: 0 8px 30px rgba(102, 126, 234, 0.35) !important;
+                box-shadow: 0 8px 30px rgba(148, 168, 255, 0.42) !important;
             }
             #line-bubble:hover {
-                box-shadow: 0 6px 24px rgba(102, 126, 234, 0.3), 0 2px 8px rgba(0,0,0,0.1) !important;
+                box-shadow: 0 6px 24px rgba(148, 168, 255, 0.38), 0 2px 8px rgba(0,0,0,0.1) !important;
             }
             #line-bubble.mode-on .bubble-icon-wrap {
-                background: linear-gradient(135deg, #00c853 0%, #00b248 100%) !important;
+                background: linear-gradient(135deg, var(--lc-bubble-on-1) 0%, var(--lc-bubble-on-2) 100%) !important;
             }
             .sticker-download-badge {
                 animation: badgeAppear 0.3s ease;
@@ -1267,6 +1287,8 @@
         else if (type === "animated") btn.textContent = TEXT.downloadAnimated;
         else if (type === "both") btn.textContent = TEXT.downloadBoth;
       });
+      // 文案长度变了，糖浆块需重新对位（直接归位，不播放流动）
+      if (syncTypeSegment) syncTypeSegment();
 
       const gifLabel = controls.querySelector('label[for="line-gif-option"]');
       if (gifLabel) gifLabel.textContent = TEXT.gifOption;
@@ -1301,6 +1323,8 @@
             flex: 1;
         `;
     btn.addEventListener("click", onClick);
+    btn.addEventListener("pointerdown", () => puddingPress(btn, 0.55));
+    btn.addEventListener("pointerup", () => puddingRelease(btn, 0.55));
     btn.addEventListener(
       "mouseenter",
       () => (btn.style.background = "#e0e0e0"),
@@ -1312,35 +1336,208 @@
     return btn;
   };
 
-  const createTypeBtn = (text, type, panel) => {
-    const btn = document.createElement("button");
-    btn.textContent = text;
-    btn.dataset.type = type;
-    btn.className = "line-type-btn";
-    btn.style.cssText = `
-            background: #f5f5f5;
-            color: #666;
-            border: 2px solid transparent;
-            border-radius: 8px;
-            padding: 5px 8px;
-            font-size: 11px;
-            cursor: pointer;
-            transition: all 0.15s;
-            flex: 1;
-        `;
-    btn.addEventListener("click", () => {
-      panel.querySelectorAll("[data-type]").forEach((b) => {
-        b.classList.remove("active-type");
-        b.style.background = "#f5f5f5";
-        b.style.color = "#666";
-        b.style.borderColor = "transparent";
+  // ========== 动效工具（参数取自 caramel-pudding 公开值，按真机反馈提速）==========
+  const motionOK = () =>
+    typeof window.matchMedia === "function" &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // 同一个元素上的动效只保留最后一个，避免反复点击累积 animation 对象
+  const _lastAnim = new WeakMap();
+  const playAnim = (el, keyframes, opts) => {
+    const prev = _lastAnim.get(el);
+    if (prev) {
+      try {
+        prev.cancel();
+      } catch (e) {}
+    }
+    const anim = el.animate(keyframes, opts);
+    _lastAnim.set(el, anim);
+    return anim;
+  };
+
+  // 按下：大按钮 a=0.75，小按钮 a=0.55
+  const puddingPress = (el, strength) => {
+    if (!motionOK() || !el || typeof el.animate !== "function") return;
+    const a = strength == null ? 0.75 : strength;
+    playAnim(el, [{ scale: "1" }, { scale: String(1 - 0.075 * a) }], {
+      duration: 240,
+      easing: "cubic-bezier(.34,1.56,.64,1)",
+      fill: "forwards",
+      composite: "replace",
+    });
+  };
+
+  // 松手：五帧回弹（横摊 → 竖弹 → 抖两下 → 落定）
+  const puddingRelease = (el, strength) => {
+    if (!motionOK() || !el || typeof el.animate !== "function") return;
+    const a = strength == null ? 0.75 : strength;
+    playAnim(
+      el,
+      [
+        { scale: 1 - 0.08 * a + " " + (1 - 0.08 * a), offset: 0, easing: "cubic-bezier(.3,.7,.4,1)" },
+        { scale: 1 + 0.12 * a + " " + (1 - 0.13 * a), offset: 0.28, easing: "cubic-bezier(.45,0,.55,1)" },
+        { scale: 1 - 0.07 * a + " " + (1 + 0.08 * a), offset: 0.48, easing: "cubic-bezier(.45,0,.55,1)" },
+        { scale: 1 + 0.035 * a + " " + (1 - 0.035 * a), offset: 0.66 },
+        { scale: 1 - 0.012 * a + " " + (1 + 0.012 * a), offset: 0.82 },
+        { scale: "1 1", offset: 1 },
+      ],
+      { duration: 450, easing: "cubic-bezier(.3,.7,.4,1)", fill: "forwards" },
+    );
+  };
+
+  // 面板展开：过冲弹出（cp-pop 关键帧，400ms）
+  const popPanel = (panel) => {
+    if (!motionOK() || !panel || typeof panel.animate !== "function") return;
+    playAnim(
+      panel,
+      [
+        { scale: "0.9 0.9", offset: 0, easing: "cubic-bezier(.2,.8,.3,1)" },
+        { scale: "1.02 0.99", offset: 0.5, easing: "cubic-bezier(.45,0,.55,1)" },
+        { scale: "0.991 1.009", offset: 0.72, easing: "cubic-bezier(.45,0,.55,1)" },
+        { scale: "1.004 0.997", offset: 0.86 },
+        { scale: "1 1", offset: 1 },
+      ],
+      { duration: 400 },
+    );
+  };
+
+  // gooey 黏连滤镜（只套在糖浆层上，不影响页面其他元素）
+  const ensureGooFilter = () => {
+    if (document.getElementById("lc-goo-defs")) return;
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.id = "lc-goo-defs";
+    svg.setAttribute("width", "0");
+    svg.setAttribute("height", "0");
+    svg.setAttribute("aria-hidden", "true");
+    svg.style.cssText = "position:absolute;width:0;height:0;overflow:hidden;";
+    svg.innerHTML =
+      '<filter id="lc-goo" x="-40%" y="-80%" width="180%" height="260%" color-interpolation-filters="sRGB">' +
+      '<feGaussianBlur in="SourceGraphic" stdDeviation="5.5" result="blur"/>' +
+      '<feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -8" result="goo"/>' +
+      '<feComposite in="SourceGraphic" in2="goo" operator="atop"/>' +
+      "</filter>";
+    document.body.appendChild(svg);
+  };
+
+  // ========== 下载类型分段控件（焦糖流指示块）==========
+  const createTypeSegment = (items, panel) => {
+    ensureGooFilter();
+
+    const label = document.createElement("div");
+    label.textContent = "下载类型";
+    label.style.cssText =
+      "font-size: 13px; font-weight: 600; color: #333; margin-top: 4px;";
+    panel.appendChild(label);
+
+    const wrap = document.createElement("div");
+    wrap.className = "lc-seg";
+    wrap.style.cssText =
+      "position: relative; isolation: isolate; display: flex; gap: 4px; margin-top: 2px;";
+
+    // 糖浆层：颜色全部由这一层画，按钮自己不出底色
+    const goo = document.createElement("div");
+    goo.style.cssText =
+      "position: absolute; inset: 0; z-index: -1; pointer-events: none; filter: url(#lc-goo);";
+    const pill = document.createElement("i");
+    pill.style.cssText =
+      "position: absolute; top: 4px; height: calc(100% - 8px); border-radius: 999px;" +
+      "background: var(--lc-accent-pill); box-shadow: inset 0 0 0 1px var(--lc-accent-soft-border);" +
+      "display: block;";
+    goo.appendChild(pill);
+    wrap.appendChild(goo);
+
+    const btns = [];
+    let activeBtn = null;
+
+    const placePill = (target, instant) => {
+      if (!target) return false;
+      const left = target.offsetLeft;
+      const width = target.offsetWidth;
+      if (!width) return false; // 面板尚未显示，等展开后再补
+      const prevLeft = parseFloat(pill.style.left);
+      const prevWidth = parseFloat(pill.style.width);
+      if (instant || isNaN(prevLeft) || !motionOK()) {
+        pill.style.left = left + "px";
+        pill.style.width = width + "px";
+        return true;
+      }
+      if (Math.abs(prevLeft - left) < 0.5 && Math.abs(prevWidth - width) < 0.5) return true;
+      // 仅位置变化（语言切换 / 容器宽度变动）→ 直接归位，不播放流动
+      pill.style.left = left + "px";
+      pill.style.width = width + "px";
+      return true;
+    };
+
+    // 落定：把糖浆块钉到选中项、把灰底还给未选中项。
+    // 不依赖动画回调（超时/被取消时不触发），另用定时器兜一次，幂等。
+    const settle = () => {
+      if (!activeBtn) return;
+      pill.style.left = activeBtn.offsetLeft + "px";
+      pill.style.width = activeBtn.offsetWidth + "px";
+      btns.forEach((b) => {
+        b.style.transition = "color .25s ease, background .25s ease";
+        b.style.background = b === activeBtn ? "transparent" : "#f4f5f8";
       });
-      btn.classList.add("active-type");
-      btn.style.background = "#667eea";
-      btn.style.color = "white";
-      btn.style.borderColor = "#667eea";
+    };
+
+    const flowPill = (target) => {
+      const left = target.offsetLeft;
+      const width = target.offsetWidth;
+      if (!width) {
+        settle();
+        return;
+      }
+      const prevLeft = parseFloat(pill.style.left);
+      const prevWidth = parseFloat(pill.style.width);
+      if (isNaN(prevLeft) || isNaN(prevWidth) || !motionOK() || !pill.animate) {
+        settle();
+        return;
+      }
+      const stretch = Math.abs(left - prevLeft) > 8;
+      const midLeft = Math.min(prevLeft, left) - (stretch ? 4 : 0);
+      const midWidth = stretch
+        ? prevLeft + prevWidth - midLeft + (left + width - (prevLeft + prevWidth)) * 0.5 + 8
+        : width;
+      const anim = playAnim(
+        pill,
+        [
+          { left: prevLeft + "px", width: prevWidth + "px", easing: "cubic-bezier(.3,.7,.4,1)" },
+          {
+            left: midLeft + "px",
+            width: Math.max(midWidth, prevWidth) + "px",
+            offset: 0.42,
+            easing: "cubic-bezier(.45,0,.55,1)",
+          },
+          { left: left + "px", width: width + "px" },
+        ],
+        { duration: 320, fill: "forwards" },
+      );
+      if (anim) anim.onfinish = settle;
+      setTimeout(settle, 340);
+    };
+
+    const select = (type, animateFlow) => {
+      const btn = btns.find((b) => b.dataset.type === type) || btns[0];
+      if (!btn) return;
+      const useFlow = animateFlow && motionOK();
+
+      btns.forEach((b) => {
+        const isTarget = b === btn;
+        b.classList.toggle("active-type", isTarget);
+        // 流动期间全部透明，糖块才看得见；结束后把灰底还给未选中项
+        b.style.transition = useFlow ? "none" : "color .25s ease, background .25s ease";
+        b.style.background = isTarget || useFlow ? "transparent" : "#f4f5f8";
+        b.style.color = isTarget ? "var(--lc-accent-deep)" : "#6b7280";
+      });
+      activeBtn = btn;
+
+      flowPill(btn);
+      if (!useFlow) settle();
+
       selectedTypes = type;
 
+      // GIF 选项联动
       const gifCheckbox = document.querySelector("#line-gif-option");
       const gifLabel = document.querySelector('label[for="line-gif-option"]');
       if (gifCheckbox && gifLabel) {
@@ -1353,13 +1550,55 @@
         } else {
           gifCheckbox.disabled = false;
           gifCheckbox.checked = true;
-          gifLabel.style.color = "#667eea";
+          gifLabel.style.color = "var(--lc-accent-strong)";
           gifLabel.style.fontWeight = "bold";
           convertToGif = true;
         }
       }
+    };
+
+    items.forEach((it) => {
+      const btn = document.createElement("button");
+      btn.className = "line-type-btn";
+      btn.dataset.type = it.key;
+      btn.textContent = it.label;
+      btn.style.cssText =
+        "flex: 1; padding: 7px 0; font-size: 11.5px; font-weight: 600; cursor: pointer;" +
+        "border: none; border-radius: 999px; background: #f4f5f8; color: #6b7280;" +
+        "transition: color .25s ease, background .25s ease; position: relative; z-index: 1;" +
+        "font-family: inherit; line-height: 1.4;";
+      btn.addEventListener("click", () => {
+        if (btn.classList.contains("active-type")) return;
+        select(it.key, true);
+      });
+      btn.addEventListener("pointerdown", () => puddingPress(btn, 0.55));
+      btn.addEventListener("pointerup", () => puddingRelease(btn, 0.55));
+      wrap.appendChild(btn);
+      btns.push(btn);
     });
-    return btn;
+
+    select(items.some((i) => i.key === "animated") ? "animated" : "static", false);
+
+    // 面板隐藏时量不到宽度，展开瞬间布局也可能还没完成。
+    // 用 ResizeObserver 兜底：容器一旦有尺寸就重新对位（也覆盖语言切换、面板宽度变化）。
+    if (typeof ResizeObserver === "function") {
+      const ro = new ResizeObserver(() => placePill(activeBtn, true));
+      ro.observe(wrap);
+    }
+
+    // 面板隐藏 / 展开瞬间量到的宽度可能是 0，最多重试 5 帧（有界，避免空转）
+    const syncWithRetry = (tries) => {
+      if (placePill(activeBtn, true)) return;
+      if ((tries || 0) < 5) {
+        requestAnimationFrame(() => syncWithRetry((tries || 0) + 1));
+      }
+    };
+
+    return {
+      wrap,
+      sync: () => syncWithRetry(0),
+      select,
+    };
   };
 
   // ========== APNG → GIF 转换 ==========

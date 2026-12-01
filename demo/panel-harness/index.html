@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>content.js 面板渲染探针</title>
+<style>
+  body { margin: 0; padding: 24px; font-family: "Microsoft YaHei", sans-serif; background: #f7f8fa; }
+  .FnStickerPreviewItem {
+    width: 90px; height: 90px; display: inline-block; margin: 6px;
+    background: #e8ebf2; border-radius: 8px; position: relative;
+  }
+</style>
+</head>
+<body>
+<h3>模拟 LINE Store 贴图网格（供 content.js 挂载面板）</h3>
+<div id="grid"></div>
+
+<script>
+  // 模拟扩展 API（content.js 只用到 sendMessage）
+  window.chrome = {
+    runtime: {
+      lastError: null,
+      sendMessage: (msg, cb) => { console.log("[mock sendMessage]", msg); if (cb) cb({ success: true }); },
+    },
+  };
+
+  // 造假数据：40 张，全部为动态图（确保三段式类型选择出现）
+  const grid = document.getElementById("grid");
+  for (let i = 0; i < 40; i++) {
+    const li = document.createElement("div");
+    li.className = "FnStickerPreviewItem";
+    li.dataset.preview = JSON.stringify({
+      id: String(1000 + i),
+      type: "animation",
+      staticUrl: "https://example.invalid/s-" + i + ".png",
+      animationUrl: "https://example.invalid/a-" + i + ".png",
+    });
+    grid.appendChild(li);
+  }
+</script>
+
+<script src="../../content.js"></script>
+
+<script>
+  // 加载后自动展开面板（气泡靠 mousedown→document mouseup 触发展开）
+  setTimeout(() => {
+    const bubble = document.querySelector("#line-bubble");
+    if (!bubble) return console.log("[harness] 气泡未创建");
+    const r = bubble.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    bubble.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, clientX: x, clientY: y }));
+    document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, clientX: x, clientY: y }));
+    console.log("[harness] 已触发展开");
+  }, 400);
+
+  // 断言：分段联动 + 语言切换后糖浆块是否归位（每条断言等动画结束再测）
+  setTimeout(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const out = [];
+    const pill = () => document.querySelector(".lc-seg i");
+    const btns = () => Array.from(document.querySelectorAll(".line-type-btn"));
+    const gif = () => document.querySelector("#line-gif-option");
+    const active = () => document.querySelector(".line-type-btn.active-type");
+    const aligned = () => {
+      const a = active(), p = pill();
+      if (!a || !p) return false;
+      return Math.abs(parseFloat(p.style.left) - a.offsetLeft) < 1 &&
+             Math.abs(parseFloat(p.style.width) - a.offsetWidth) < 1;
+    };
+    // 注：headless 虚拟时间下 transition 不推进，getComputedStyle 会停在起始值，
+    // 这里改读内联样式（settle 写入的目标值）来判定
+    const stylesOf = () => btns().map((b) => ({
+      type: b.dataset.type,
+      bg: b.style.backgroundColor || b.style.background,
+      color: b.style.color,
+    }));
+
+    const panel = document.querySelector("#line-panel");
+    out.push({ step: "面板可见", ok: getComputedStyle(panel).display === "flex" });
+    out.push({ step: "分段按钮数=3", ok: btns().length === 3 });
+    out.push({ step: "默认选中 animated", ok: active() && active().dataset.type === "animated" });
+    out.push({ step: "糖浆块与选中项对齐", ok: aligned(),
+      pill: [pill().style.left, pill().style.width], btn: [active().offsetLeft, active().offsetWidth] });
+    out.push({ step: "初始：仅选中项透明、其余灰底",
+      ok: stylesOf().filter((s) => s.bg === "transparent").length === 1,
+      styles: stylesOf() });
+
+    // 切到「仅静态图」：GIF 勾选应被禁用
+    btns()[0].click();
+    await sleep(500);
+    out.push({ step: "切到 static → GIF 禁用",
+      ok: active().dataset.type === "static" && gif().disabled === true && gif().checked === false });
+    out.push({ step: "切到 static 后糖浆块对齐", ok: aligned() });
+
+    // 切到「仅动态图」：GIF 恢复可用且默认勾选 + 采样时间线看落定
+    btns()[1].click();
+    const timeline = [];
+    for (let i = 0; i < 8; i++) {
+      await sleep(100);
+      timeline.push({
+        t: (i + 1) * 100,
+        bgs: stylesOf().map((s) => s.bg),
+        pill: [pill().style.left, pill().style.width],
+        attrs: btns().map((b) => b.getAttribute("style") ? b.getAttribute("style").slice(0, 60) : null),
+      });
+    }
+    out.push({ step: "切到 animated → GIF 恢复",
+      ok: active().dataset.type === "animated" && gif().disabled === false && gif().checked === true });
+    out.push({ step: "动画结束后底色复原", ok: stylesOf().filter((s) => s.bg === "transparent").length === 1,
+      styles: stylesOf(), timeline: timeline });
+
+    // 切换语言：文案变化后糖浆块必须仍然对齐
+    const lang = document.querySelector("select");
+    lang.value = "en";
+    lang.dispatchEvent(new Event("change", { bubbles: true }));
+    await sleep(200);
+    out.push({ step: "换语言后糖浆块对齐", ok: aligned(),
+      pill: [pill().style.left, pill().style.width], btn: [active().offsetLeft, active().offsetWidth] });
+
+    const failed = out.filter((o) => !o.ok);
+    const pre = document.createElement("pre");
+    pre.id = "report";
+    pre.textContent =
+      (failed.length ? "FAIL " + failed.length + " 项\n" : "ALL PASS " + out.length + " 项\n") +
+      JSON.stringify(out, null, 2);
+    pre.style.cssText =
+      "position:fixed;top:8px;left:8px;background:#fff;font-size:11px;padding:8px;border:2px solid " +
+      (failed.length ? "#e00" : "#0a0") + ";z-index:999999;max-width:420px;max-height:92vh;overflow:auto;";
+    if (location.hash !== "#clean") document.body.appendChild(pre);
+  }, 1600);
+</script>
+</body>
+</html>

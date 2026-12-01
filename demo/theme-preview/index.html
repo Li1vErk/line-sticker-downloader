@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>LINE 下载器面板美化方案（配色 + 布局 + 动效）</title>
+<style>
+  :root {
+    /* 主题 token —— 定稿后这些变量会直接移植进 content.js */
+    --accent: #667eea;
+    --accent-2: #764ba2;
+    --accent-soft: #eef0fe;
+    --accent-soft-border: #dfe3fd;
+    --done-bg: #00c853;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: #f2f3f5;
+    background-image: linear-gradient(rgba(0,0,0,0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.02) 1px, transparent 1px);
+    background-size: 24px 24px;
+    padding: 24px;
+    color: #333;
+  }
+  h1 { font-size: 18px; margin-bottom: 4px; }
+  .sub { font-size: 12px; color: #888; margin-bottom: 16px; }
+
+  .theme-bar {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px;
+    background: #fff; padding: 10px 12px; border-radius: 12px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    max-width: 900px;
+  }
+  .theme-btn {
+    border: 1.5px solid #ddd; background: #fff; border-radius: 10px;
+    padding: 7px 14px; font-size: 13px; cursor: pointer; transition: all .15s;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .theme-btn .sw { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+  .theme-btn.active { border-color: #333; background: #333; color: #fff; }
+  .theme-note { font-size: 12px; color: #666; margin-top: 6px; width: 100%; }
+
+  .stage { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+  .panel-col { position: relative; }
+
+  /* ===== 面板复刻（结构同 content.js，布局按新方案） ===== */
+  .panel {
+    width: 300px; background: rgba(255,255,255,0.97); border-radius: 16px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.18); padding: 16px 14px;
+  }
+  .p-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .p-title { font-size: 15px; font-weight: 700; }
+  .p-lang { font-size: 12px; color: #555; border: 1px solid #ddd; border-radius: 8px; padding: 3px 8px; background: #fff; }
+  .p-close { color: #999; font-size: 15px; margin-left: 8px; }
+
+  .status {
+    display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600;
+    background: var(--accent-soft); color: var(--accent);
+    border: 1px solid var(--accent-soft-border);
+    padding: 9px 12px; border-radius: 10px; margin-bottom: 14px;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #00c853; }
+
+  .sec-label { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+  .count { color: var(--accent); font-weight: 600; }
+
+  .row3 { display: flex; gap: 8px; margin-bottom: 14px; }
+  .small-btn {
+    flex: 1; background: #f5f5f5; border: 1px solid #e5e5e5; border-radius: 10px;
+    padding: 8px 0; font-size: 13px; color: #444; cursor: pointer; text-align: center;
+    transition: all .15s; user-select: none;
+  }
+  .small-btn:hover { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-soft-border); }
+
+  /* ===== 新：下载类型紧凑分段（治主次颠倒） ===== */
+  .seg-wrap { position: relative; isolation: isolate; margin-bottom: 14px; }
+  .seg-goo {
+    position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    filter: url(#goo); display: block;
+  }
+  .seg-goo i {
+    position: absolute; top: 4px; height: calc(100% - 8px);
+    background: var(--seg-fill, var(--accent)); border-radius: 999px; display: block;
+  }
+  /* 浅底模式：糖块用主题色淡色，选中文字保持深色不变白 */
+  body[data-fill="soft"] .seg-goo i {
+    background: color-mix(in srgb, var(--accent) 18%, white);
+  }
+  .seg3 { display: flex; gap: 4px; }
+  .seg3 .seg-item {
+    flex: 1; text-align: center; padding: 9px 0; font-size: 13px; font-weight: 600;
+    color: #777; cursor: pointer; user-select: none; position: relative; z-index: 1;
+    background: #f5f5f5; border-radius: 999px; transition: color .25s, background .25s;
+  }
+  /* 选中项底色透明，由糖浆层垫色（caramel-pudding 做法：颜色全由糖浆画） */
+  .seg3 .seg-item.on { color: var(--seg-on-text, #fff); background: transparent; }
+  /* 浅底模式：选中文字用主题色深字，不变白 */
+  body[data-fill="soft"] .seg3 .seg-item.on {
+    color: color-mix(in srgb, var(--accent) 78%, black);
+  }
+  /* 动画期间藏掉全部底色，糖块流动才可见；transition 关掉防闪 */
+  .seg3 .seg-item.cp-hide-bg { background: transparent !important; transition: none; }
+
+  .main-btn {
+    background: var(--accent); color: #fff; border: none; border-radius: 14px; padding: 13px 0;
+    font-size: 16px; font-weight: 700; width: 100%; cursor: pointer;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 40%, transparent);
+    margin-bottom: 12px; touch-action: manipulation;
+  }
+  /* 渐变主题（现状）保留渐变底，纯色主题用纯色 */
+  body[data-theme="current"] .main-btn,
+  body[data-theme="custom"] .main-btn {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+  }
+  .hint { font-size: 12px; color: #999; line-height: 1.9; }
+  .hint b { color: var(--accent); font-weight: 600; }
+
+  .ctrl-row { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .ctrl-btn {
+    border: 1px solid #ddd; background: #fff; border-radius: 8px;
+    padding: 6px 10px; font-size: 12px; cursor: pointer; color: #444;
+  }
+  .ctrl-btn:hover { border-color: #999; }
+
+  /* ===== 已下载标记对比 ===== */
+  .grid-demo { display: flex; gap: 10px; margin-top: 6px; }
+  .stk {
+    width: 64px; height: 64px; border-radius: 10px; position: relative;
+    border: 1.5px solid #e5e5e5; background: #fafafa;
+    display: flex; align-items: center; justify-content: center; font-size: 10px; color: #bbb;
+  }
+  .stk.done-old { border-color: var(--done-bg); box-shadow: inset 0 0 0 1.5px var(--done-bg); }
+  .stk.done-old::after {
+    content: "已下载"; position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%);
+    background: var(--done-bg); color: #fff; font-size: 9px; padding: 1px 6px; border-radius: 6px; white-space: nowrap;
+  }
+  .stk.done-new { border-color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .stk.done-new::after {
+    content: "✓ 已下载"; position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%);
+    background: #fff; color: var(--accent); border: 1px solid var(--accent);
+    font-size: 9px; padding: 1px 6px; border-radius: 6px; white-space: nowrap;
+  }
+  .cap { font-size: 11px; color: #888; margin-top: 14px; }
+
+  /* ===== 气泡（两种状态；饱和度由滑块统一控制） ===== */
+  .bubble {
+    margin-top: 10px; display: inline-flex; align-items: center; gap: 10px;
+    background: #fff; border-radius: 28px; padding: 8px 16px 8px 8px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+  }
+  .b-icon {
+    width: 40px; height: 40px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; color: #fff; font-size: 18px;
+  }
+  .bubble.state-off .b-icon { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+  .bubble.state-on  .b-icon { background: linear-gradient(135deg, #00c853 0%, #00b248 100%); }
+  .bubble-row { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
+  .b-label { font-size: 10.5px; color: #999; margin-bottom: 2px; }
+  .bubble-ctrl {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin-top: 12px; background: #fff; border-radius: 10px; padding: 8px 12px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06); font-size: 12px; color: #555;
+  }
+  .bubble-ctrl input[type=range] { width: 140px; vertical-align: middle; }
+  .b-text { font-size: 14px; font-weight: 700; }
+
+  /* ===== 四套主题 ===== */
+  body[data-theme="current"] { --accent:#667eea; --accent-2:#764ba2; --accent-soft:#eef0fe; --accent-soft-border:#dfe3fd; --done-bg:#00c853; }
+  body[data-theme="line"]    { --accent:#06C755; --accent-2:#00a040; --accent-soft:#e6f9ee; --accent-soft-border:#c8eed7; --done-bg:#3aa875; }
+  body[data-theme="graphite"]{ --accent:#3a4150; --accent-2:#232833; --accent-soft:#eef0f3; --accent-soft-border:#dde1e7; --done-bg:#0a8f5b; }
+  body[data-theme="teal"]    { --accent:#0d9488; --accent-2:#0f5e66; --accent-soft:#e0f5f3; --accent-soft-border:#c2e8e4; --done-bg:#4a9a3f; }
+  body[data-theme="amber"]   { --accent:#d97706; --accent-2:#a44c0a; --accent-soft:#fdf1df; --accent-soft-border:#f5dfc0; --done-bg:#3aa875; }
+
+  .meta { max-width: 360px; font-size: 12.5px; color: #555; line-height: 1.7; }
+  .meta h3 { font-size: 14px; color: #222; margin: 14px 0 6px; }
+  .meta .pros { color: #1a7f37; }
+  .meta .cons { color: #b35900; }
+  .meta .note { background: #fff; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-top: 12px; }
+</style>
+</head>
+<body data-theme="current">
+
+<!-- gooey 黏连滤镜（借鉴 caramel-pudding / Codrops gooey 做法，只套糖浆层） -->
+<svg width="0" height="0" style="position:absolute">
+  <filter id="goo" x="-40%" y="-80%" width="180%" height="260%" color-interpolation-filters="sRGB">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="5.5" result="blur"/>
+    <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -8" result="goo"/>
+    <feComposite in="SourceGraphic" in2="goo" operator="atop"/>
+  </filter>
+</svg>
+
+<h1>面板美化方案（配色 + 布局 + 动效）</h1>
+<div class="sub">点主题按钮切换配色 · 点「仅动态图 / 静态+动态」看分段焦糖流 · 按住主按钮再松手看布丁回弹 · 「重放弹出」对比两种面板展开动画。</div>
+
+<div class="theme-bar" id="bar">
+  <button class="theme-btn active" data-t="current"><span class="sw" style="background:linear-gradient(135deg,#667eea,#764ba2)"></span>现状（蓝紫渐变）</button>
+  <button class="theme-btn" data-t="line"><span class="sw" style="background:#06C755"></span>A · LINE 品牌绿</button>
+  <button class="theme-btn" data-t="graphite"><span class="sw" style="background:#3a4150"></span>B · 石墨深灰</button>
+  <button class="theme-btn" data-t="teal"><span class="sw" style="background:#0d9488"></span>C · 青碧 Teal</button>
+  <button class="theme-btn" data-t="amber"><span class="sw" style="background:#d97706"></span>D · 琥珀橙</button>
+  <button class="theme-btn" data-t="custom"><span class="sw" style="background:linear-gradient(135deg,#667eea,#e46ea8)"></span>自定义</button>
+  <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#555;">主色 <input type="color" id="c1" value="#667eea" style="width:26px;height:22px;border:none;padding:0;background:none;cursor:pointer;"></label>
+  <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#555;">尾色 <input type="color" id="c2" value="#e46ea8" style="width:26px;height:22px;border:none;padding:0;background:none;cursor:pointer;"></label>
+  <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:#555;cursor:pointer;"><input type="checkbox" id="fillSoft" checked>浅底深字（文字不变白）</label>
+  <div class="theme-note" id="note"></div>
+</div>
+
+<div class="stage">
+  <div class="panel-col">
+    <div class="panel" id="panel">
+      <div class="p-head">
+        <div class="p-title">LINE Sticker 下載器</div>
+        <div><span class="p-lang">繁體中文 ▾</span><span class="p-close">✕</span></div>
+      </div>
+      <div class="status"><span class="dot"></span>下載模式已開啟</div>
+      <div class="sec-label">選擇貼圖 <span style="float:right" class="count">已選 0 / 40</span></div>
+      <div class="row3">
+        <div class="small-btn">全選</div>
+        <div class="small-btn">反選</div>
+        <div class="small-btn">清空選擇</div>
+      </div>
+      <div class="sec-label">下載類型</div>
+      <div class="seg-wrap" id="seg">
+        <div class="seg-goo"><i id="goo-i"></i></div>
+        <div class="seg3">
+          <div class="seg-item" data-v="static">僅靜態圖</div>
+          <div class="seg-item on" data-v="animated">僅動態圖</div>
+          <div class="seg-item" data-v="both">靜態+動態</div>
+        </div>
+      </div>
+      <button class="main-btn" id="mainBtn">下載選中</button>
+      <div class="hint">💡 <b>Ctrl+A</b> 全選 · <b>Shift+點擊</b> 連選 · ESC 關閉<br>✥ 拖動可移動位置</div>
+    </div>
+
+    <div class="ctrl-row">
+      <button class="ctrl-btn" id="replayOld">重放弹出 · 现状</button>
+      <button class="ctrl-btn" id="replayNew">重放弹出 · 过冲（布丁风）</button>
+    </div>
+
+    <div class="cap" style="margin-top:16px">气泡：未开启 / 已开启（常驻悬浮不做回弹，配色可调）</div>
+    <div class="bubble-row">
+      <div>
+        <div class="b-label">未開啟</div>
+        <div class="bubble state-off">
+          <div class="b-icon">⬇</div>
+          <div class="b-text">LINE 下載器</div>
+        </div>
+      </div>
+      <div>
+        <div class="b-label">已開啟</div>
+        <div class="bubble state-on">
+          <div class="b-icon">⬇</div>
+          <div class="b-text">LINE 下載器</div>
+        </div>
+      </div>
+    </div>
+    <div class="bubble-ctrl">
+      <span style="color:#888">未開啟</span>
+      <label>起 <input type="color" id="bo1" value="#94a8ff"></label>
+      <label>止 <input type="color" id="bo2" value="#ffc7e2"></label>
+      <span style="color:#ccc">|</span>
+      <span style="color:#888">已開啟</span>
+      <label>起 <input type="color" id="bg1" value="#2fbb6d"></label>
+      <label>止 <input type="color" id="bg2" value="#25a25c"></label>
+      <button class="ctrl-btn" id="bReset" style="margin-left:auto">恢复原色</button>
+    </div>
+    <div class="theme-note" id="bNote"></div>
+  </div>
+
+  <div>
+    <div class="meta" id="meta"></div>
+
+    <div class="meta note">
+      <h3 style="margin-top:0">布局调整：类型选择改为紧凑分段</h3>
+      原版「僅靜態圖」是和主按钮一样大的实心块，<b>次级控件比主操作还抢眼</b>。改为三格横排分段后：类型是"轻"的选择，主按钮"下載選中"重新成为面板里唯一的重色块，主次恢复清晰。
+      <br><br>
+      分段选中色借鉴 <b>caramel-pudding</b> 的"焦糖"做法（MIT）：只亮一颗、颜色像糖一样流过去。此处为精简版（滑块 + gooey 滤镜），未引它的 JS，动画参数照它 README 公开值手写。
+      <br><br>
+      <h3 style="margin-top:0">动效：主按钮布丁按压</h3>
+      按下 scale 1→0.944（340ms 过冲曲线），松手 700ms 五帧回弹（横摊→竖弹→抖两下落定），全部用独立 scale 属性，不碰 transform。仅作用于面板内两个按钮和面板弹出，<b>LINE 页面本身不受任何影响</b>——这是不能整页引库的原因。
+    </div>
+
+    <div class="cap" style="margin-top:26px">已下载标记：主按钮绿色时原版绿色徽章会混淆</div>
+    <div class="grid-demo">
+      <div class="stk done-old">01<br>原版标记</div>
+      <div class="stk done-new">02<br>建议标记</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ===== 主题切换 ===== */
+  const NOTES = {
+    current: "现状：#667eea→#764ba2 渐变，AI 工具最泛滥的配色，与 LINE 品牌无关。",
+    line: "A · LINE 品牌绿：与气泡、LINE 商店页面同源，品牌识别最强。已下载标记建议从绿色改成主题色描边（右下对比），避免和主按钮撞色。",
+    graphite: "B · 石墨深灰：面板几乎隐形、最\"不干扰\"，绿色只留在气泡上。缺点：气质偏冷淡，主按钮存在感弱一些。",
+    teal: "C · 青碧 Teal：冷色调但避开 AI 蓝，和 LINE 绿同族不冲突，白色底上很清爽。",
+    amber: "D · 琥珀橙：暖色，在 LINE 商店的白+绿环境里最显眼、辨识度最高。缺点：偏\"警告色\"气质，按钮大块使用需谨慎。"
+  };
+  const META = {
+    line: { t: "方案 A · LINE 品牌绿", p: "与气泡/商店页同源，用户一看就知道\"这是给 LINE 用的\"；商店审核时品牌一致性也加分。", c: "绿色按钮 + 绿色已下载标记需要区分（右下角对比：主题色描边替代绿色填充）。" },
+    graphite: { t: "方案 B · 石墨深灰", p: "最贴合\"半透明/不干扰\"的一贯偏好；永远不会撞色。", c: "下载这种\"主动作\"用深灰略显低调，转化感弱。" },
+    teal: { t: "方案 C · 青碧 Teal", p: "避开 AI 蓝紫，又保持\"工具感\"的专业气质。", c: "与 LINE 绿属于同族冷色，整体和谐但品牌关联弱于 A。" },
+    amber: { t: "方案 D · 琥珀橙", p: "在 LINE 页面环境里辨识度最高，绝对不会被误认为页面原生元素。", c: "橙色天然带\"警示\"语义，大面积按钮可能让人觉得\"要谨慎操作\"。" },
+    current: { t: "现状 · 蓝紫渐变", p: "无", c: "AI 工具撞色重灾区；与 LINE 品牌色割裂。" }
+  };
+  const bar = document.getElementById("bar");
+  bar.addEventListener("click", (e) => {
+    const btn = e.target.closest(".theme-btn");
+    if (!btn) return;
+    const t = btn.dataset.t;
+    document.body.dataset.theme = t;
+    bar.querySelectorAll(".theme-btn").forEach(b => b.classList.toggle("active", b === btn));
+    document.getElementById("note").textContent = NOTES[t] || "";
+    const m = META[t];
+    document.getElementById("meta").innerHTML = m ? "<h3>" + m.t + "</h3><div class='pros'>优点：" + m.p + "</div><div class='cons'>注意：" + m.c + "</div>" : "";
+    // 主题切换后糖浆需要重新对位（颜色由 CSS 变量自动跟随）
+    moveGoo(document.querySelector(".seg-item.on"), true);
+  });
+  document.getElementById("meta").innerHTML = "<h3>" + META.current.t + "</h3><div class='cons'>注意：" + META.current.c + "</div>";
+  document.getElementById("note").textContent = NOTES.current;
+
+  /* ===== 分段焦糖流（精简版：单糖块 + gooey 滤镜；按反馈提速至 320ms） ===== */
+  const GOO_MS = 320;
+  const gooI = document.getElementById("goo-i");
+  let gooAnim = null;
+  function moveGoo(el, instant, onDone) {
+    const left = el.offsetLeft, w = el.offsetWidth;
+    if (instant || !gooI.style.width) {
+      gooI.style.left = left + "px";
+      gooI.style.width = w + "px";
+      if (onDone) onDone();
+      return;
+    }
+    const oldL = parseFloat(gooI.style.left), oldW = parseFloat(gooI.style.width);
+    const stretch = Math.abs(left - oldL) > 8;
+    const midL = Math.min(oldL, left) - (stretch ? 4 : 0);
+    const midW = stretch ? (oldL + oldW - midL + (left + w - (oldL + oldW)) * 0.5 + 8) : w;
+    if (gooAnim) gooAnim.cancel();
+    gooAnim = gooI.animate([
+      { left: oldL + "px", width: oldW + "px", easing: "cubic-bezier(.3,.7,.4,1)" },
+      { left: midL + "px", width: Math.max(midW, oldW) + "px", offset: 0.42, easing: "cubic-bezier(.45,0,.55,1)" },
+      { left: left + "px", width: w + "px" }
+    ], { duration: GOO_MS, fill: "forwards" });
+    gooAnim.onfinish = () => {
+      gooI.style.left = left + "px";
+      gooI.style.width = w + "px";
+      if (onDone) onDone();
+    };
+  }
+  document.getElementById("seg").addEventListener("click", (e) => {
+    const item = e.target.closest(".seg-item");
+    if (!item || item.classList.contains("on")) return;
+    const prev = document.querySelector(".seg-item.on");
+    if (prev) prev.classList.remove("on");
+    const items = Array.from(document.querySelectorAll(".seg-item"));
+    // 动画期间藏掉全部底色（含未选中项），糖块流过时才看得见；
+    // 结束后把灰底还给未选中项（糖块常驻垫在选中项底下）。
+    items.forEach(b => b.classList.add("cp-hide-bg"));
+    moveGoo(item, false, () => {
+      item.classList.add("on");
+      requestAnimationFrame(() => items.forEach(b => b.classList.remove("cp-hide-bg")));
+    });
+  });
+
+  /* ===== 主按钮布丁按压（参数照 caramel-pudding README 公开值，大按钮 a=0.75；按反馈提速） ===== */
+  const mainBtn = document.getElementById("mainBtn");
+  const A = 0.75, PRESS_MS = 240, RELEASE_MS = 450;
+  mainBtn.addEventListener("pointerdown", () => {
+    mainBtn.animate(
+      [{ scale: "1" }, { scale: String(1 - 0.075 * A) }],
+      { duration: PRESS_MS, easing: "cubic-bezier(.34,1.56,.64,1)", fill: "forwards", composite: "replace" }
+    );
+  });
+  function puddingRelease() {
+    mainBtn.animate([
+      { scale: (1 - .08*A) + " " + (1 - .08*A), offset: 0,    easing: "cubic-bezier(.3,.7,.4,1)" },
+      { scale: (1 + .12*A) + " " + (1 - .13*A), offset: 0.28, easing: "cubic-bezier(.45,0,.55,1)" },
+      { scale: (1 - .07*A) + " " + (1 + .08*A), offset: 0.48, easing: "cubic-bezier(.45,0,.55,1)" },
+      { scale: (1 + .035*A) + " " + (1 - .035*A), offset: 0.66 },
+      { scale: (1 - .012*A) + " " + (1 + .012*A), offset: 0.82 },
+      { scale: "1 1", offset: 1 }
+    ], { duration: RELEASE_MS, easing: "cubic-bezier(.3,.7,.4,1)", fill: "forwards" });
+  }
+  mainBtn.addEventListener("pointerup", puddingRelease);
+  mainBtn.addEventListener("pointerleave", () => {
+    mainBtn.animate([{ scale: "1 1" }], { duration: 200, fill: "forwards" });
+  });
+
+  /* ===== 小按钮轻压（press 档：1-.05a, a=0.55, 420ms） ===== */
+  document.querySelectorAll(".small-btn, .seg-item").forEach(el => {
+    el.addEventListener("pointerdown", () => {
+      el.animate([{ scale: "1" }, { scale: String(1 - 0.05 * 0.55) }],
+        { duration: 240, easing: "cubic-bezier(.34,1.56,.64,1)", fill: "forwards" });
+    });
+    el.addEventListener("pointerup", () => {
+      el.animate([{ scale: String(1 - 0.025 * 0.55) }, { scale: "1" }],
+        { duration: 300, easing: "cubic-bezier(.3,.7,.4,1)", fill: "forwards" });
+    });
+    el.addEventListener("pointerleave", () => {
+      el.animate([{ scale: "1" }], { duration: 160, fill: "forwards" });
+    });
+  });
+
+  /* ===== 面板弹出动画对比 ===== */
+  const panel = document.getElementById("panel");
+  function replay(fn) {
+    panel.style.visibility = "hidden";
+    requestAnimationFrame(() => {
+      panel.style.visibility = "visible";
+      fn();
+    });
+  }
+  // 现状：opacity + translateY 150ms ease
+  document.getElementById("replayOld").addEventListener("click", () => replay(() => {
+    panel.animate(
+      [{ opacity: 0, translate: "0 10px" }, { opacity: 1, translate: "0 0" }],
+      { duration: 150, easing: "ease" }
+    );
+  }));
+  // 过冲弹出：cp-pop 关键帧（caramel-pudding README 公开值，按反馈提速至 400ms）
+  document.getElementById("replayNew").addEventListener("click", () => replay(() => {
+    panel.animate([
+      { opacity: 0, translate: "0 24px", scale: "0.86 0.86", easing: "cubic-bezier(.2,.8,.3,1)" },
+      { opacity: 1, translate: "0 -4px", scale: "1.03 0.975", offset: 0.5, easing: "cubic-bezier(.45,0,.55,1)" },
+      { translate: "0 1px", scale: "0.988 1.016", offset: 0.7, easing: "cubic-bezier(.45,0,.55,1)" },
+      { translate: "0 0", scale: "1.004 0.997", offset: 0.86 },
+      { opacity: 1, translate: "0 0", scale: "1 1", offset: 1 }
+    ], { duration: 400 });
+  }));
+
+  /* ===== 自定义调色 + 焦糖浅底模式 ===== */
+  const c1 = document.getElementById("c1"), c2 = document.getElementById("c2");
+  function applyCustom() {
+    const a = c1.value, b = c2.value;
+    document.body.dataset.theme = "custom";
+    const st = document.body.style;
+    st.setProperty("--accent", a);
+    st.setProperty("--accent-2", b);
+    st.setProperty("--accent-soft", `color-mix(in srgb, ${a} 12%, white)`);
+    st.setProperty("--accent-soft-border", `color-mix(in srgb, ${a} 25%, white)`);
+    document.getElementById("note").textContent =
+      "自定义：主色 " + a + " · 尾色 " + b + "（渐变/淡色底/描边自动派生）。改色板实时生效。";
+    document.getElementById("meta").innerHTML =
+      "<h3>自定义配色</h3><div class='pros'>色板直接挑，面板各处（主按钮/分段/状态条/描边）实时联动。选好后把两个色值告诉我，我移植进 content.js。</div>";
+    moveGoo(document.querySelector(".seg-item.on"), true);
+  }
+  bar.addEventListener("click", (e) => {
+    if (e.target.closest("[data-t='custom']")) applyCustom();
+  });
+  c1.addEventListener("input", () => { if (document.body.dataset.theme === "custom") applyCustom(); });
+  c2.addEventListener("input", () => { if (document.body.dataset.theme === "custom") applyCustom(); });
+  document.getElementById("fillSoft").addEventListener("change", (e) => {
+    document.body.dataset.fill = e.target.checked ? "soft" : "solid";
+  });
+  document.body.dataset.fill = "soft"; // 默认浅底深字
+
+  /* ===== 气泡配色：两个状态各两个色标，直接调 ===== */
+  const B_ORIG = { o1: "#667eea", o2: "#764ba2", g1: "#00c853", g2: "#00b248" };
+  const bo1 = document.getElementById("bo1"), bo2 = document.getElementById("bo2");
+  const bg1 = document.getElementById("bg1"), bg2 = document.getElementById("bg2");
+  const bOff = document.querySelector(".bubble.state-off .b-icon");
+  const bOn  = document.querySelector(".bubble.state-on .b-icon");
+  const bNote = document.getElementById("bNote");
+
+  function applyBubble() {
+    bOff.style.background = "linear-gradient(135deg, " + bo1.value + " 0%, " + bo2.value + " 100%)";
+    bOn.style.background  = "linear-gradient(135deg, " + bg1.value + " 0%, " + bg2.value + " 100%)";
+    bNote.textContent = "未開啟 " + bo1.value + " → " + bo2.value + " · 已開啟 " + bg1.value + " → " + bg2.value;
+  }
+  [bo1, bo2, bg1, bg2].forEach(el => el.addEventListener("input", applyBubble));
+  document.getElementById("bReset").addEventListener("click", () => {
+    bo1.value = B_ORIG.o1; bo2.value = B_ORIG.o2;
+    bg1.value = B_ORIG.g1; bg2.value = B_ORIG.g2;
+    applyBubble();
+    bNote.textContent += "（已恢复为生产代码原色）";
+  });
+  applyBubble();
+</script>
+</body>
+</html>
