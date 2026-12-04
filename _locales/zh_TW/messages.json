@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "LINE Sticker Downloader",
+    "description": "擴充功能名稱"
+  },
+  "extDescription": {
+    "message": "從 LINE Store 頁面選擇性下載貼圖和表情。支援 PNG、APNG 格式，可選瀏覽器內 GIF 轉換。",
+    "description": "擴充功能說明"
+  }
+}

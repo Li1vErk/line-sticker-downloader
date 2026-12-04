@@ -87,7 +87,7 @@ GIF 转换为可选功能，禁用时将直接下载原始 APNG 资源。
 
 所选语言将本地保存于浏览器中。
 
-**说明：** 上述 5 种语言内置在注入页面的面板中（`content.js`）；扩展名称和商店描述来自 `manifest.json`，通过 `_locales` 提供，目前只有 `en` 和 `zh_CN`，其他语言环境的这两处字段会回退为英文。面板语言会根据浏览器/页面语言自动检测，也可在面板内手动切换。
+**说明：** 上述 5 种语言内置在注入页面的面板中（`content.js`）；扩展名称和商店描述来自 `manifest.json`，通过 `_locales` 提供同一套语言（`en`、`zh_CN`、`zh_TW` + `zh_HK`、`ja`、`ko`），其他语言环境的这两处字段会回退为英文。面板语言会根据浏览器/页面语言自动检测，也可在面板内手动切换。
 
 ## 为什么做这个项目？
 
@@ -241,7 +241,11 @@ APNG → GIF 转换在浏览器本地完成。
 line-sticker-downloader/
 ├── _locales/
 │   ├── en/messages.json
-│   └── zh_CN/messages.json
+│   ├── ja/messages.json
+│   ├── ko/messages.json
+│   ├── zh_CN/messages.json
+│   ├── zh_HK/messages.json
+│   └── zh_TW/messages.json
 ├── icons/
 │   ├── icon16.png
 │   ├── icon48.png
@@ -254,6 +258,7 @@ line-sticker-downloader/
 │   └── upng.min.js
 ├── background.js
 ├── content.js
+├── store-hint.js
 ├── manifest.json
 ├── README.md
 ├── README.zh-CN.md
@@ -346,6 +351,6 @@ line-sticker-downloader/
 
 **状态：** 个人研究项目 / 实验性浏览器扩展
 
-**版本：** 1.4.1
+**版本：** 1.4.2
 
-**最后更新：** 2026-11-30
+**最后更新：** 2026-12-04

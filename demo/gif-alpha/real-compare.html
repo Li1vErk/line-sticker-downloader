@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>真实贴纸 · 抖动方案对比（缓解密集恐惧）</title>
+<style>
+  body { margin: 0; padding: 24px; font-family: "Microsoft YaHei", sans-serif;
+         background: #141414; color: #eee; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  .note { color: #bbb; font-size: 13px; line-height: 1.7; max-width: 1080px; }
+  .grid { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 22px; }
+  .card { background: #242424; border-radius: 10px; padding: 14px; }
+  .card h3 { margin: 6px 0 2px; font-size: 14px; }
+  .card p { margin: 0 0 10px; font-size: 12px; color: #aaa; min-height: 32px; }
+  /* 深色聊天背景，模拟 LINE/微信深色主题 */
+  .chat { width: 300px; height: 244px; background: #2b2b2b; border-radius: 10px;
+          display: flex; align-items: center; justify-content: center; }
+  .chat img { width: 370px; height: 300px; max-width: none; }
+  .chat.small img { width: 185px; height: 150px; }
+  .row { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 22px; }
+  .badge { display:inline-block; font-size:11px; padding:2px 8px; border-radius:10px;
+           background:#3a3a3a; color:#ddd; }
+  .hit { border: 2px solid #6c8cff; }
+</style>
+</head>
+<body>
+<h1>你那只青蛙贴纸 · 真实半透明 → GIF 抖动方案对比</h1>
+<p class="note">
+  用你实际下载的 <code>01_934559296_ANIMATION.png</code> 第一帧，深色聊天背景。<br>
+  <strong>密集恐惧的根源</strong>：Floyd–Steinberg 在均匀半透明区域会产生<strong>规则的棋盘式点阵</strong>，
+  这种高密度重复图案最扎眼。下面几种方案要么打破规则性、要么降低点阵密度——看哪种最舒服。
+  全部是<strong>真实 GIFEncoder 编码</strong>的 GIF。
+</p>
+<div class="grid" id="grid"></div>
+
+<div class="row">
+  <div>
+    <p><span class="badge">聊天缩放对比 · 当前 FS</span></p>
+    <div class="chat small"><img id="fsSmall" alt="fs small"></div>
+  </div>
+  <div>
+    <p><span class="badge">聊天缩放对比 · 推荐方案</span></p>
+    <div class="chat small"><img id="recSmall" alt="rec small"></div>
+  </div>
+</div>
+
+<script src="../../libs/LZWEncoder.js"></script>
+<script src="../../libs/NeuQuant.js"></script>
+<script src="../../libs/GIFEncoder.js"></script>
+<script src="real-frame.js"></script>
+<script>
+const W = window.REAL_FRAME.w, H = window.REAL_FRAME.h;
+const sentinel = [255, 0, 255];
+
+function encodeGif(pixelData) {
+  const enc = new GIFEncoder();
+  enc.setRepeat(0); enc.setDelay(100); enc.setSize(W, H);
+  enc.setSentinelColor(sentinel);
+  enc.setTransparent((sentinel[0]<<16)|(sentinel[1]<<8)|sentinel[2]);
+  enc.start();
+  enc.addFrame(new ImageData(pixelData, W, H), true);
+  enc.finish();
+  const bin = enc.stream().getData();
+  const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i) & 0xff;
+  return URL.createObjectURL(new Blob([u8], { type: 'image/gif' }));
+}
+
+// 基于位置的伪随机噪声（打破规则点阵，纯确定性便于复现）
+function hashNoise(x, y) {
+  let h = (x * 374761393 + y * 668265263) | 0;
+  h = (h ^ (h >> 13)) * 1274126177 | 0;
+  return ((h ^ (h >> 16)) >>> 0) / 4294967296;
+}
+
+// 通用 FS 抖动：gamma 校正 + 可选噪声扰动
+// gamma>1 压低中间 alpha → 点阵更稀疏；noise 打破规则阵列 → 变成随机颗粒
+function process(src, { gamma = 1, noise = 0 } = {}) {
+  const N = W * H;
+  const out = new Uint8ClampedArray(src);
+  const a = new Float32Array(N);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const p = y * W + x;
+    const raw = src[p * 4 + 3];
+    let v = raw / 255;
+    if (gamma !== 1) v = Math.pow(v, gamma);
+    // 噪声只作用于真正的半透明像素，实心主体/边缘完全不动，避免毛刺
+    if (noise && raw < 235 && raw > 0) v += (hashNoise(x, y) - 0.5) * noise;
+    a[p] = Math.max(0, Math.min(255, v * 255));
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const p = y * W + x;
+    const old = a[p];
+    const nv = old >= 128 ? 255 : 0;
+    a[p] = nv;
+    out[p * 4 + 3] = nv;
+    const err = (old - nv) / 16;
+    if (x + 1 < W) a[p + 1] += err * 7;
+    if (y + 1 < H) {
+      if (x > 0) a[p + W - 1] += err * 3;
+      a[p + W] += err * 5;
+      if (x + 1 < W) a[p + W + 1] += err * 1;
+    }
+  }
+  return out;
+}
+
+const schemes = [
+  { id: 'orig',  title: '① 原始 APNG（参考）', desc: '真正的半透明，GIF 做不到', opts: null },
+  { id: 'fs',    title: '② 当前 FS（基线）',     desc: '规则点阵阵列 ← 密集恐惧来源', opts: {} },
+  { id: 'noise', title: '③ FS + 随机噪声',      desc: '打破规则性，变成自然颗粒', opts: { noise: 0.6 } },
+  { id: 'gamma', title: '④ gamma 1.7 稀疏化',   desc: '降低点阵密度，残影更透气', opts: { gamma: 1.7 } },
+  { id: 'combo', title: '⑤ 噪声 + gamma（推荐）', desc: '随机颗粒 + 稀疏，双重缓解', opts: { gamma: 1.5, noise: 0.5 } },
+];
+
+const grid = document.getElementById('grid');
+const urls = {};
+
+function makeCard(s, pixels) {
+  const card = document.createElement('div');
+  card.className = 'card' + (s.id === 'combo' ? ' hit' : '');
+  const h = document.createElement('h3'); h.textContent = s.title;
+  const p = document.createElement('p'); p.textContent = s.desc;
+  const chat = document.createElement('div'); chat.className = 'chat';
+  if (s.opts === null) {
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    cv.getContext('2d').putImageData(new ImageData(pixels, W, H), 0, 0);
+    chat.appendChild(cv);
+  } else {
+    const url = encodeGif(process(pixels, s.opts));
+    urls[s.id] = url;
+    const im = document.createElement('img'); im.src = url; chat.appendChild(im);
+  }
+  card.append(h, p, chat);
+  grid.appendChild(card);
+}
+
+function loadPixels() {
+  return new Promise((resolve) => {
+    const bin = atob(window.REAL_FRAME.b64);
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const ctx = c.getContext('2d'); ctx.drawImage(im, 0, 0);
+      resolve(ctx.getImageData(0, 0, W, H).data);
+    };
+    im.src = URL.createObjectURL(new Blob([u8], { type: 'image/png' }));
+  });
+}
+
+loadPixels().then((pixels) => {
+  schemes.forEach(s => makeCard(s, pixels));
+  document.getElementById('fsSmall').src = urls.fs;
+  document.getElementById('recSmall').src = urls.combo;
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>商店页提示条 · 回归探针</title>
+<style>body{font-family:Consolas,monospace;background:#151519;color:#eee;padding:20px}</style>
+</head>
+<body>
+<h3>store-hint.js 探针（模拟商店列表页）</h3>
+<pre id="report">running...</pre>
+
+<script>
+  localStorage.removeItem("line-store-hint-dismissed");
+  localStorage.removeItem("line-downloader-lang");
+  // file:// 下 pathname 不含 /product/，等价于商店列表页（store-hint 会显示提示条）
+</script>
+<script src="../../store-hint.js"></script>
+<script>
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const out = [];
+  const push = (s, ok, d) => out.push({ step: s, ok, detail: d });
+
+  (async () => {
+    await sleep(500);
+    const banner = document.querySelector("#line-store-hint");
+    push("列表页：提示条出现", !!banner);
+    push("提示条含指路文案", banner ? /贴纸包详情页/.test(banner.textContent) : false,
+      banner ? banner.textContent.trim() : "(none)");
+    push("提示条已在视口内可见", banner ? banner.style.opacity === "1" : false);
+
+    // 点关闭 → 移除 + 写入 dismissed
+    const closeBtn = banner ? banner.querySelector('span[role="button"]') : null;
+    push("关闭按钮存在", !!closeBtn);
+    if (closeBtn) closeBtn.click();
+    await sleep(120);
+    push("点关闭后提示条移除", !document.querySelector("#line-store-hint"));
+    push("点关闭后 dismissed 已写入", localStorage.getItem("line-store-hint-dismissed") === "1");
+
+    const failed = out.filter(o => !o.ok);
+    document.getElementById("report").textContent =
+      out.map(o => (o.ok ? "PASS " : "FAIL ") + o.step + (o.detail ? " | " + o.detail : "")).join("\n") +
+      "\n===== " + (failed.length ? failed.length + " FAILED" : "ALL PASS (" + out.length + ")") + " =====";
+  })().catch(e => {
+    document.getElementById("report").textContent = "ERROR: " + e + "\n" + (e.stack || "");
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "LINE Sticker Downloader",
+    "description": "拡張機能の名前"
+  },
+  "extDescription": {
+    "message": "LINE STORE のステッカーや絵文字を選んでダウンロード。PNG・APNG に対応し、ブラウザ内で GIF 変換もできます。",
+    "description": "拡張機能の説明"
+  }
+}

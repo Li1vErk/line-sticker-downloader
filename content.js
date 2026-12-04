@@ -28,6 +28,9 @@
       tipDrag: "拖动可移动位置",
       gifHelp:
         "<b>勾选</b>：转为 GIF，兼容性最好<br><b>不勾选</b>：下载 APNG，画质更优但部分平台无法显示动画",
+      guideStep1: "勾选贴纸",
+      guideStep2: "点下载",
+      storeHint: "想批量下载？进入任意一个贴纸包详情页，下载器就会出现",
     },
     "zh-TW": {
       name: "繁體中文",
@@ -54,6 +57,9 @@
       tipDrag: "拖動可移動位置",
       gifHelp:
         "<b>勾選</b>：轉為 GIF，相容性最好<br><b>不勾選</b>：下載 APNG，畫質更優但部分平台無法顯示動畫",
+      guideStep1: "勾選貼圖",
+      guideStep2: "點下載",
+      storeHint: "想批量下載？進入任一個貼圖包詳情頁，下載器就會出現",
     },
     ja: {
       name: "日本語",
@@ -80,6 +86,10 @@
       tipDrag: "ドラッグで移動",
       gifHelp:
         "<b>チェック</b>：GIF に変換、互換性最高<br><b>チェックなし</b>：APNG ダウンロード、画質優秀だが一部プラットフォームで動作しない",
+      guideStep1: "ステッカーを選択",
+      guideStep2: "ダウンロード",
+      storeHint:
+        "まとめてダウンロード？任意のステッカーパック詳細ページでダウンローダーが表示されます",
     },
     en: {
       name: "English",
@@ -106,6 +116,10 @@
       tipDrag: "Drag to move",
       gifHelp:
         "<b>Checked</b>: Convert to GIF, best compatibility<br><b>Unchecked</b>: Download APNG, better quality but some platforms cannot play animation",
+      guideStep1: "Select stickers",
+      guideStep2: "Download",
+      storeHint:
+        "Want to download in bulk? Open any sticker pack's product page and the downloader will appear",
     },
     ko: {
       name: "한국어",
@@ -132,22 +146,29 @@
       tipDrag: "드래그로 이동",
       gifHelp:
         "<b>체크</b>：GIF로 변환, 호환성 최고<br><b>체크 해제</b>：APNG 다운로드, 화질 우수하지만 일부 플랫폼에서 동작하지 않음",
+      guideStep1: "스티커 선택",
+      guideStep2: "다운로드",
+      storeHint:
+        "일괄 다운로드？아무 스티커 팩 상세 페이지에서 다운로더가 나타납니다",
     },
   };
 
   // 检测语言优先级：用户手动选择 > 浏览器语言 > 网页语言
+  // 繁体归一化：zh-TW / zh-HK / zh-MO / zh-Hant 一律走 zh-TW 文案
+  const isTraditionalZh = (tag) => /^zh[-_]?(hant|tw|hk|mo)\b/i.test(tag);
+
   const detectLang = () => {
     const savedLang = localStorage.getItem("line-downloader-lang");
     if (savedLang && I18N[savedLang]) return savedLang;
 
     const browserLang = navigator.language || navigator.userLanguage || "";
-    if (browserLang === "zh-TW" || browserLang === "zh-HK") return "zh-TW";
+    if (isTraditionalZh(browserLang)) return "zh-TW";
     if (browserLang.startsWith("zh")) return "zh";
     if (browserLang.startsWith("ja")) return "ja";
     if (browserLang.startsWith("ko")) return "ko";
 
     const pageLang = document.documentElement.lang || "";
-    if (pageLang === "zh-TW" || pageLang === "zh-HK") return "zh-TW";
+    if (isTraditionalZh(pageLang)) return "zh-TW";
     if (pageLang.includes("zh")) return "zh";
     if (pageLang.includes("ja")) return "ja";
     if (pageLang.includes("ko")) return "ko";
@@ -185,6 +206,8 @@
 
   // ========== 位置记忆 ==========
   const BUBBLE_POS_KEY = "line-bubble-pos";
+  // 首次引导是否已完成（勾选过任意贴纸即视为完成）
+  const GUIDE_SEEN_KEY = "line-downloader-guide-seen";
 
   const getSavedPos = () => {
     try {
@@ -951,6 +974,30 @@
             margin-top: 4px;
         `;
 
+    // 首次引导：① 勾选贴纸 → ② 点下载。勾选任意贴纸后淡出，之后不再出现
+    if (!localStorage.getItem(GUIDE_SEEN_KEY)) {
+      const guide = document.createElement("div");
+      guide.id = "line-first-guide";
+      guide.style.cssText = `
+                display: flex;
+                align-items: center;
+                gap: 7px;
+                background: var(--lc-accent-soft);
+                border: 1px solid var(--lc-accent-soft-border);
+                border-radius: 10px;
+                padding: 9px 10px;
+                font-size: 12px;
+                color: var(--lc-accent-strong);
+                transition: opacity 0.3s ease, max-height 0.3s ease, padding 0.3s ease, border-width 0.3s ease;
+                max-height: 60px;
+                overflow: hidden;
+            `;
+      const badge = (n) =>
+        `<span style="width:18px;height:18px;border-radius:50%;background:var(--lc-accent-strong);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${n}</span>`;
+      guide.innerHTML = `${badge(1)}<span>${TEXT.guideStep1}</span><span style="color:#aab;">→</span>${badge(2)}<span>${TEXT.guideStep2}</span>`;
+      controls.appendChild(guide);
+    }
+
     const selectHeader = document.createElement("div");
     selectHeader.style.cssText =
       "display: flex; justify-content: space-between; align-items: center;";
@@ -1136,7 +1183,6 @@
             letter-spacing: 0.5px;
             cursor: pointer;
             transition: box-shadow 0.2s ease, filter 0.2s ease;
-            margin-top: 4px;
             text-shadow: 0 1px 2px rgba(84, 72, 140, 0.35);
             box-shadow: 0 4px 14px rgba(148, 168, 255, 0.45);
             touch-action: manipulation;
@@ -1153,7 +1199,38 @@
     downloadBtn.addEventListener("pointerdown", () => puddingPress(downloadBtn, 0.75));
     downloadBtn.addEventListener("pointerup", () => puddingRelease(downloadBtn, 0.75));
     downloadBtn.addEventListener("click", downloadSelected);
-    controls.appendChild(downloadBtn);
+
+    // 空选时浮出的柔和提示（替代原生 alert），放在按钮上方
+    const downloadWrap = document.createElement("div");
+    // 纵向 flex：让按钮像原来一样被 stretch 撑满整行宽度
+    // （button 默认 inline-block，若放进普通 div 会收缩到文字宽度 → 按钮变小）
+    downloadWrap.style.cssText =
+      "position: relative; margin-top: 4px; display: flex; flex-direction: column;";
+    const noSelectHint = document.createElement("div");
+    noSelectHint.id = "line-noselect-hint";
+    noSelectHint.textContent = TEXT.noSelection;
+    noSelectHint.style.cssText = `
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: calc(100% + 8px);
+            background: #fff;
+            border: 1px solid #ffd7a8;
+            color: #a86a1e;
+            border-radius: 9px;
+            padding: 8px 10px;
+            font-size: 12px;
+            text-align: center;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.1);
+            opacity: 0;
+            transform: translateY(5px);
+            pointer-events: none;
+            transition: opacity 0.22s ease, transform 0.22s ease;
+            z-index: 2;
+        `;
+    downloadWrap.appendChild(noSelectHint);
+    downloadWrap.appendChild(downloadBtn);
+    controls.appendChild(downloadWrap);
 
     const tipRow = document.createElement("div");
     tipRow.style.cssText = `
@@ -1206,6 +1283,44 @@
                 --lc-on-deep: #45b57f;
                 /* 已下载角标：保留显眼的绿色语义 */
                 --lc-downloaded: #00c853;
+                /* 下载中：糖浆波浪 + spinner（用户 demo 调参结果） */
+                --lc-load-1: #94a8ff;
+                --lc-load-2: #c6baff;
+                --lc-load-3: #ebc2eb;
+                --lc-syrup-speed: 5s;
+                --lc-spin-speed: 0.7s;
+            }
+            /* 下载中：糖浆渐变左右流动 + 文字前转圈，明确告诉用户"还在干活" */
+            #line-download-btn.lc-loading {
+                background: linear-gradient(120deg,
+                    var(--lc-load-1) 0%, var(--lc-load-2) 25%, var(--lc-load-3) 50%,
+                    var(--lc-load-2) 75%, var(--lc-load-1) 100%) !important;
+                background-size: 220% 100% !important;
+                animation: lc-syrup-wave var(--lc-syrup-speed) ease-in-out infinite;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 9px;
+            }
+            #line-download-btn.lc-loading::before {
+                content: "";
+                width: 13px;
+                height: 13px;
+                border-radius: 50%;
+                border: 2px solid rgba(255, 255, 255, 0.42);
+                border-top-color: #fff;
+                animation: lc-spin var(--lc-spin-speed) linear infinite;
+                flex: none;
+            }
+            @keyframes lc-syrup-wave {
+                0%, 100% { background-position: 0% 50%; }
+                50% { background-position: 100% 50%; }
+            }
+            @keyframes lc-spin { to { transform: rotate(360deg); } }
+            /* 下载完成：转绿，3 秒后移除本类恢复原状 */
+            #line-download-btn.lc-done {
+                background: linear-gradient(135deg, var(--lc-on-deep) 0%, #99f0bd 100%) !important;
+                box-shadow: 0 4px 14px rgba(69, 181, 127, 0.5) !important;
             }
             /* 分段控件：底色全由糖浆层画，按钮自己透明 */
             .line-type-btn { -webkit-tap-highlight-color: transparent; }
@@ -1230,10 +1345,33 @@
                 from { opacity: 0; transform: scale(0.8); }
                 to { opacity: 1; transform: scale(1); }
             }
+            /* 空选提示：按钮轻晃，代替生硬的原生弹窗 */
+            @keyframes lcNudge {
+                0%, 100% { transform: translateX(0); }
+                25% { transform: translateX(-4px); }
+                75% { transform: translateX(4px); }
+            }
+            #line-download-btn.lc-nudge {
+                animation: lcNudge 0.3s ease 1;
+            }
         `;
     document.head.appendChild(style);
 
     initBubbleDrag();
+  };
+
+  // 勾选过任意贴纸即视为完成首次引导：淡出引导条并记入本地
+  const dismissFirstGuide = () => {
+    if (localStorage.getItem(GUIDE_SEEN_KEY)) return;
+    localStorage.setItem(GUIDE_SEEN_KEY, "1");
+    const guide = document.querySelector("#line-first-guide");
+    if (guide) {
+      guide.style.opacity = "0";
+      guide.style.maxHeight = "0";
+      guide.style.padding = "0";
+      guide.style.borderWidth = "0";
+      setTimeout(() => guide.remove(), 320);
+    }
   };
 
   const updateSelectCount = () => {
@@ -1300,7 +1438,18 @@
 
       const gifHelpTooltip = controls.querySelector("#line-gif-help-tooltip");
       if (gifHelpTooltip) gifHelpTooltip.innerHTML = TEXT.gifHelp;
+
+      // 首次引导条文案
+      const guide = controls.querySelector("#line-first-guide");
+      if (guide) {
+        const badge = (n) =>
+          `<span style="width:18px;height:18px;border-radius:50%;background:var(--lc-accent-strong);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${n}</span>`;
+        guide.innerHTML = `${badge(1)}<span>${TEXT.guideStep1}</span><span style="color:#aab;">→</span>${badge(2)}<span>${TEXT.guideStep2}</span>`;
+      }
     }
+
+    const noSelectHint = document.querySelector("#line-noselect-hint");
+    if (noSelectHint) noSelectHint.textContent = TEXT.noSelection;
 
     const downloadBtn = document.querySelector("#line-download-btn");
     if (downloadBtn && !downloadBtn.disabled) {
@@ -1382,6 +1531,23 @@
         { scale: "1 1", offset: 1 },
       ],
       { duration: 450, easing: "cubic-bezier(.3,.7,.4,1)", fill: "forwards" },
+    );
+  };
+
+  // 下载完成：从 scale 1 起跳的庆祝晃动（横摊→竖弹→抖两下→落定）
+  const celebrate = (el) => {
+    if (!motionOK() || !el || typeof el.animate !== "function") return;
+    playAnim(
+      el,
+      [
+        { scale: "1 1", offset: 0 },
+        { scale: "1.1 .92", offset: 0.22, easing: "cubic-bezier(.34,1.56,.64,1)" },
+        { scale: ".94 1.07", offset: 0.46, easing: "cubic-bezier(.45,0,.55,1)" },
+        { scale: "1.04 .98", offset: 0.68 },
+        { scale: ".99 1.01", offset: 0.85 },
+        { scale: "1 1", offset: 1 },
+      ],
+      { duration: 520, easing: "cubic-bezier(.3,.7,.4,1)" },
     );
   };
 
@@ -1594,9 +1760,25 @@
       }
     };
 
+    // 定时器兜底：rAF 在后台标签页会被节流甚至不触发，单靠它糖块可能永远量不到宽度。
+    // 递增延时补几次，placePill 幂等，成功后立即停止。
+    const syncWithTimer = (attempt) => {
+      const delays = [60, 180, 400, 800];
+      const i = attempt || 0;
+      if (i >= delays.length) return;
+      setTimeout(() => {
+        if (placePill(activeBtn, true)) return;
+        syncWithTimer(i + 1);
+      }, delays[i]);
+    };
+    syncWithTimer(0);
+
     return {
       wrap,
-      sync: () => syncWithRetry(0),
+      sync: () => {
+        syncWithRetry(0);
+        syncWithTimer(0);
+      },
       select,
     };
   };
@@ -1628,6 +1810,40 @@
         }
       }
 
+      // GIF 只有 1 位透明（全透 / 全不透）。若直接按 alpha<128 二值化，
+      // 半透明残影会被切成「上半实底、下半消失」。这里先用 Floyd–Steinberg
+      // 误差扩散把连续 alpha 量化成 0/255：疏密点阵在视觉上还原半透明层次，
+      // 贴纸在聊天里缩小显示时点阵会被浏览器平滑融合，看不出颗粒。
+      // 无半透明像素的帧抖动后与原帧完全一致，不会引入回归。
+      const gw = img.width;
+      const gh = img.height;
+      const ditherAlpha = (frame) => {
+        // frame 来自 UPNG.toRGBA8()，是 ArrayBuffer，不能直接用 [] 索引，
+        // 必须先建 Uint8ClampedArray 视图再读，否则读到 undefined → 全透明黑图
+        const out = new Uint8ClampedArray(frame);
+        const alpha = new Float32Array(gw * gh);
+        for (let p = 0; p < gw * gh; p++) alpha[p] = out[p * 4 + 3];
+        for (let y = 0; y < gh; y++) {
+          for (let x = 0; x < gw; x++) {
+            const p = y * gw + x;
+            const old = alpha[p];
+            const nv = old >= 128 ? 255 : 0;
+            alpha[p] = nv;
+            out[p * 4 + 3] = nv;
+            const err = (old - nv) / 16;
+            if (x + 1 < gw) alpha[p + 1] += err * 7;
+            if (y + 1 < gh) {
+              if (x > 0) alpha[p + gw - 1] += err * 3;
+              alpha[p + gw] += err * 5;
+              if (x + 1 < gw) alpha[p + gw + 1] += err;
+            }
+          }
+        }
+        return out;
+      };
+      // 每帧独立抖动，误差不跨帧传播（否则上一帧残影会污染下一帧）
+      const ditheredFrames = frames.map(ditherAlpha);
+
       const sentinelCandidates = [
         [255, 0, 255],
         [0, 255, 255],
@@ -1639,11 +1855,12 @@
         [255, 128, 0],
       ];
 
+      // sentinel 必须避开「抖动后」所有不透明像素的颜色：
+      // 半透明像素抖动后可能变成 255 保留原色，若撞上 sentinel 会被误判为透明
       const opaqueColorSet = new Set();
-      for (const frame of frames) {
-        const rgba = new Uint8ClampedArray(frame);
+      for (const rgba of ditheredFrames) {
         for (let i = 0; i < rgba.length; i += 4) {
-          if (rgba[i + 3] >= 128) {
+          if (rgba[i + 3] === 255) {
             opaqueColorSet.add(`${rgba[i]},${rgba[i + 1]},${rgba[i + 2]}`);
           }
         }
@@ -1680,11 +1897,8 @@
         throw new Error("GIFEncoder.start() returned false");
       }
 
-      for (let i = 0; i < frames.length; i++) {
-        const frame = frames[i];
-        const rgba = new Uint8ClampedArray(frame);
-
-        const imageData = new ImageData(rgba, img.width, img.height);
+      for (let i = 0; i < ditheredFrames.length; i++) {
+        const imageData = new ImageData(ditheredFrames[i], gw, gh);
 
         encoder.setDelay(delays[i] || 100);
         const frameOk = encoder.addFrame(imageData, true);
@@ -1747,18 +1961,45 @@
     }
   };
 
+  // 空选提示：面板内浮出 + 按钮轻晃，2 秒后自动收起（不用原生 alert）
+  let noSelectHintTimer = null;
+  const showNoSelectHint = () => {
+    const hint = document.querySelector("#line-noselect-hint");
+    const btn = document.querySelector("#line-download-btn");
+    if (!hint) return;
+    hint.textContent = TEXT.noSelection;
+    hint.style.opacity = "1";
+    hint.style.transform = "translateY(0)";
+    if (btn) {
+      btn.classList.remove("lc-nudge");
+      // 强制重排，确保动画能重新触发
+      void btn.offsetWidth;
+      btn.classList.add("lc-nudge");
+    }
+    clearTimeout(noSelectHintTimer);
+    noSelectHintTimer = setTimeout(() => {
+      hint.style.opacity = "0";
+      hint.style.transform = "translateY(5px)";
+    }, 2000);
+  };
+
   const downloadSelected = async () => {
     const checkedBoxes = document.querySelectorAll(
       ".sticker-checkbox input:checked",
     );
     if (checkedBoxes.length === 0) {
-      alert(TEXT.noSelection);
+      showNoSelectHint();
       return;
     }
+
+    // 真正开始下载才算"学会"：仅勾选探索不会消掉首次引导
+    dismissFirstGuide();
 
     const btn = document.querySelector("#line-download-btn");
     const originalText = btn.textContent;
     btn.disabled = true;
+    // 下载中：拨动糖浆波浪 + spinner。用 class 而非 WAAPI，和布丁 scale 动画互不干扰
+    btn.classList.add("lc-loading");
 
     let packName = document.title.replace(/(.+?) (-|–) .+/g, "$1").trim();
     packName = packName.replace(/["\\/:*?<>|]/g, "");
@@ -1890,8 +2131,13 @@
           })
         : TEXT.done;
 
+    // 下载完成：停掉加载动效 → 布丁晃动一下 → 转绿
+    btn.classList.remove("lc-loading");
     btn.textContent = statusText;
+    celebrate(btn);
+    btn.classList.add("lc-done");
     setTimeout(() => {
+      btn.classList.remove("lc-done");
       btn.disabled = false;
       updateSelectCount();
     }, 3000);

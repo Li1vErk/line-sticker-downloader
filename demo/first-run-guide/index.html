@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>初次下载引导 · 方案演示</title>
+<style>
+  :root {
+    --lc-accent: #94a8ff;
+    --lc-accent-2: #ffc7e2;
+    --lc-accent-strong: #5f77d6;
+    --lc-accent-soft: #f2f5ff;
+    --lc-accent-soft-border: #e3eaff;
+    --lc-accent-pill: #e8edff;
+    --lc-on-deep: #45b57f;
+    --lc-downloaded: #00c853;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: #eef0f6;
+    color: #333;
+    padding: 28px 20px 60px;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .lead { color: #777; font-size: 13px; margin: 0 0 26px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+  .card {
+    background: #fff; border-radius: 16px; padding: 18px;
+    box-shadow: 0 4px 20px rgba(0,0,0,.07); width: 330px;
+  }
+  .card h2 { font-size: 15px; margin: 0 0 3px; }
+  .card .tag { font-size: 11px; color: var(--lc-accent-strong); font-weight: 600; }
+  .card p.desc { font-size: 12px; color: #888; line-height: 1.6; margin: 8px 0 14px; }
+  .replay {
+    font-size: 12px; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--lc-accent-soft-border); background: var(--lc-accent-soft);
+    color: var(--lc-accent-strong); margin-bottom: 12px;
+  }
+  .replay:hover { background: var(--lc-accent-pill); }
+  .replay:disabled { opacity: .45; cursor: default; }
+
+  /* ---------- 仿真面板 ---------- */
+  .mockpanel {
+    border: 1px solid #eee; border-radius: 14px; padding: 14px;
+    background: #fff; position: relative;
+  }
+  .mocktitle { font-weight: bold; font-size: 13px; margin-bottom: 10px; display: flex; justify-content: space-between; }
+  .mocktitle .x { color: #bbb; }
+
+  /* B 两步引导条 */
+  .guide {
+    display: flex; align-items: center; gap: 7px;
+    background: var(--lc-accent-soft); border: 1px solid var(--lc-accent-soft-border);
+    border-radius: 10px; padding: 9px 10px; font-size: 12px; color: var(--lc-accent-strong);
+    margin-bottom: 11px; transition: opacity .35s, transform .35s, max-height .35s, margin .35s, padding .35s;
+    max-height: 60px; overflow: hidden;
+  }
+  .guide .num {
+    width: 18px; height: 18px; border-radius: 50%; background: var(--lc-accent-strong);
+    color: #fff; font-size: 11px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .guide .arw { color: #aab; }
+  .guide.gone { opacity: 0; transform: translateY(-6px); max-height: 0; padding: 0; margin: 0; border-width: 0; }
+
+  .gridstickers { display: flex; gap: 7px; margin-bottom: 11px; }
+  .sticker {
+    width: 54px; height: 54px; border-radius: 9px; border: 2px solid transparent;
+    background: linear-gradient(135deg, #cde8b4, #a7d97a); position: relative;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    font-size: 22px; transition: border-color .15s, box-shadow .15s; user-select: none;
+  }
+  .sticker .cbx {
+    position: absolute; top: 3px; right: 3px; width: 15px; height: 15px; border-radius: 4px;
+    border: 1.5px solid #fff; background: rgba(255,255,255,.55);
+  }
+  .sticker.checked { border-color: var(--lc-accent-strong); box-shadow: 0 0 0 3px var(--lc-accent-soft); }
+  .sticker.checked .cbx { background: var(--lc-accent-strong); }
+  .sticker.checked .cbx::after { content: "✓"; color: #fff; font-size: 11px; position: absolute; top: -2px; left: 3px; }
+
+  .downloadbtn {
+    width: 100%; background: linear-gradient(135deg, var(--lc-accent), var(--lc-accent-2));
+    color: #fff; border: none; border-radius: 12px; padding: 11px; font-size: 13px;
+    font-weight: bold; cursor: pointer; text-shadow: 0 1px 2px rgba(84,72,140,.35);
+  }
+  .selcount { font-size: 11px; color: var(--lc-accent-strong); margin-bottom: 8px; text-align: right; }
+
+  /* D 空选柔和提示 */
+  .hintwrap { position: relative; }
+  .inlinehint {
+    position: absolute; bottom: calc(100% + 8px); left: 0; right: 0;
+    background: #fff; border: 1px solid #ffd7a8; color: #a86a1e;
+    border-radius: 9px; padding: 8px 10px; font-size: 12px; text-align: center;
+    box-shadow: 0 4px 14px rgba(0,0,0,.1); opacity: 0; transform: translateY(5px);
+    pointer-events: none; transition: opacity .22s, transform .22s;
+  }
+  .inlinehint.show { opacity: 1; transform: translateY(0); }
+  @keyframes nudge {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+  }
+  .nudge { animation: nudge .3s ease 1; }
+
+  /* 商店列表页提示条 */
+  .storepage {
+    width: 330px; height: 300px; border: 1px solid #e3e6ef; border-radius: 14px;
+    background: #fafbfe; position: relative; overflow: hidden; padding: 14px;
+  }
+  .storepage .shdr { font-size: 13px; font-weight: bold; color: #445; margin-bottom: 12px; }
+  .srow { display: flex; gap: 10px; margin-bottom: 10px; }
+  .scard { flex: 1; height: 62px; border-radius: 9px; background: #eef1f8; border: 1px solid #e6e9f2; }
+  .banner {
+    position: absolute; left: 12px; right: 12px; bottom: 12px;
+    background: #fff; border: 1px solid var(--lc-accent-soft-border);
+    border-radius: 11px; padding: 10px 12px; font-size: 12px; color: var(--lc-accent-strong);
+    box-shadow: 0 6px 20px rgba(80,90,140,.16); display: flex; align-items: center; gap: 9px;
+    transition: opacity .3s, transform .3s;
+  }
+  .banner .ic {
+    width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--lc-accent), var(--lc-accent-2));
+    display: flex; align-items: center; justify-content: center;
+  }
+  .banner .ic svg { width: 13px; height: 13px; }
+  .banner .txt { flex: 1; line-height: 1.5; }
+  .banner .closed { color: #aab; cursor: pointer; font-size: 16px; padding: 0 2px; }
+  .banner.hide { opacity: 0; transform: translateY(10px); pointer-events: none; }
+
+  .note { font-size: 12px; color: #999; margin-top: 10px; line-height: 1.6; }
+</style>
+</head>
+<body>
+  <h1>初次下载引导 · 三场景演示</h1>
+  <p class="lead">全部可点击体验。用生产同款主题 token，验收后合入 content.js。三个场景互相独立。</p>
+
+  <div class="grid">
+    <!-- 场景 B -->
+    <div class="card">
+      <div class="tag">B · 面板内两步引导</div>
+      <h2>展开后先看懂，勾选即消失</h2>
+      <p class="desc">首次展开面板，顶部出现「① 勾选贴纸 → ② 点下载」。光勾选不算数，真正点了「下载选中」引导条才淡出，不再打扰。</p>
+      <button class="replay" id="replayB">↺ 重播</button>
+      <div class="mockpanel" id="panelB">
+        <div class="mocktitle"><span>LINE Sticker 下载器</span><span class="x">×</span></div>
+        <div class="guide" id="guideB">
+          <span class="num">1</span>勾选贴纸<span class="arw">→</span><span class="num">2</span>点下载
+        </div>
+        <div class="selcount" id="countB">已选 0 / 3</div>
+        <div class="gridstickers" id="gridB"></div>
+        <button class="downloadbtn" id="dlB">下载选中</button>
+      </div>
+      <div class="note">老用户：真正点过「下载选中」后写入本地记录，下次不再显示引导条。</div>
+    </div>
+
+    <!-- 场景 D -->
+    <div class="card">
+      <div class="tag">D · 空选柔和提示</div>
+      <h2>没勾选也不再弹系统框</h2>
+      <p class="desc">当前点「下载选中」但没勾选时，弹的是生硬的原生 alert。改为按钮上方浮出一句柔和提示 + 按钮轻晃一下，不打断操作。</p>
+      <button class="replay" id="replayD">↺ 重置</button>
+      <div class="mockpanel">
+        <div class="mocktitle"><span>LINE Sticker 下载器</span><span class="x">×</span></div>
+        <div class="selcount">已选 0 / 3</div>
+        <div class="gridstickers" id="gridD"></div>
+        <div class="hintwrap">
+          <div class="inlinehint" id="hintD">请先勾选要下载的贴纸</div>
+          <button class="downloadbtn" id="dlD">下载选中</button>
+        </div>
+      </div>
+      <div class="note">替代原 alert()，2 秒后自动收起，期间可继续勾选。</div>
+    </div>
+
+    <!-- 商店页提示条 -->
+    <div class="card">
+      <div class="tag">商店页 · 轻提示条</div>
+      <h2>列表页也知道去哪用</h2>
+      <p class="desc">商店列表页/搜索页原本插件完全不出现。加一条贴在底部的轻提示，指路到「贴纸包详情页」，可随时关闭。</p>
+      <button class="replay" id="replayS">↺ 重播</button>
+      <div class="storepage" id="storeBox">
+        <div class="shdr">LINE 贴纸商店 · 热门</div>
+        <div class="srow"><div class="scard"></div><div class="scard"></div></div>
+        <div class="srow"><div class="scard"></div><div class="scard"></div></div>
+        <div class="srow"><div class="scard"></div><div class="scard"></div></div>
+        <div class="banner" id="bannerS">
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v3h16v-3"/></svg></span>
+          <span class="txt">想批量下载？进入任意一个贴纸包详情页，下载器就会出现</span>
+          <span class="closed" id="closeS">×</span>
+        </div>
+      </div>
+      <div class="note">需扩大 manifest 匹配到 stickershop/* 与 emojishop/*，仅多显示这一条，不干扰浏览。</div>
+    </div>
+  </div>
+
+<script>
+  const FROGS = ["🐸","🐸","🐸"];
+  function buildGrid(el, onClick) {
+    el.innerHTML = "";
+    FROGS.forEach(() => {
+      const s = document.createElement("div");
+      s.className = "sticker"; s.textContent = "🐸";
+      const c = document.createElement("span"); c.className = "cbx"; s.appendChild(c);
+      s.addEventListener("click", () => { s.classList.toggle("checked"); onClick && onClick(); });
+      el.appendChild(s);
+    });
+  }
+
+  // 场景 B
+  const guideB = document.getElementById("guideB");
+  const gridB = document.getElementById("gridB");
+  const countB = document.getElementById("countB");
+  function countBfn() {
+    const n = gridB.querySelectorAll(".checked").length;
+    countB.textContent = `已选 ${n} / 3`;
+  }
+  buildGrid(gridB, countBfn);
+  // 只有真正点下载才消除引导（与生产逻辑一致）
+  document.getElementById("dlB").addEventListener("click", () => {
+    const n = gridB.querySelectorAll(".checked").length;
+    if (n > 0) guideB.classList.add("gone");
+  });
+  document.getElementById("replayB").addEventListener("click", () => {
+    gridB.querySelectorAll(".sticker").forEach(s => s.classList.remove("checked"));
+    guideB.classList.remove("gone");
+    countBfn();
+  });
+
+  // 场景 D
+  const gridD = document.getElementById("gridD");
+  const hintD = document.getElementById("hintD");
+  const dlD = document.getElementById("dlD");
+  let hintTimer;
+  buildGrid(gridD);
+  dlD.addEventListener("click", () => {
+    if (gridD.querySelectorAll(".checked").length > 0) {
+      dlD.textContent = "下载完成！";
+      setTimeout(() => dlD.textContent = "下载选中", 1400);
+      return;
+    }
+    hintD.classList.add("show");
+    dlD.classList.remove("nudge"); void dlD.offsetWidth; dlD.classList.add("nudge");
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => hintD.classList.remove("show"), 2000);
+  });
+  document.getElementById("replayD").addEventListener("click", () => {
+    gridD.querySelectorAll(".sticker").forEach(s => s.classList.remove("checked"));
+    dlD.textContent = "下载选中"; hintD.classList.remove("show");
+  });
+
+  // 商店页
+  const bannerS = document.getElementById("bannerS");
+  document.getElementById("closeS").addEventListener("click", () => bannerS.classList.add("hide"));
+  document.getElementById("replayS").addEventListener("click", () => bannerS.classList.remove("hide"));
+</script>
+</body>
+</html>

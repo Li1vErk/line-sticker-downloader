@@ -87,7 +87,7 @@ The in-page interface supports five languages:
 
 The selected language is saved locally in the browser.
 
-**Note:** the five languages above are built into the injected panel (`content.js`). The extension name and store description come from `manifest.json` via `_locales`, which currently provides `en` and `zh_CN`; other browsers fall back to English for those fields. Panel language is auto-detected from the browser/page language and can be changed in the panel.
+**Note:** the five languages above are built into the injected panel (`content.js`). The extension name and store description come from `manifest.json` via `_locales`, which ships the same five (`en`, `zh_CN`, `zh_TW` + `zh_HK`, `ja`, `ko`); any other browser language falls back to English for those fields. Panel language is auto-detected from the browser/page language and can be changed in the panel.
 
 ## Why this project?
 
@@ -235,7 +235,11 @@ The extension uses Manifest V3.
 line-sticker-downloader/
 ├── _locales/
 │   ├── en/messages.json
-│   └── zh_CN/messages.json
+│   ├── ja/messages.json
+│   ├── ko/messages.json
+│   ├── zh_CN/messages.json
+│   ├── zh_HK/messages.json
+│   └── zh_TW/messages.json
 ├── icons/
 │   ├── icon16.png
 │   ├── icon48.png
@@ -248,6 +252,7 @@ line-sticker-downloader/
 │   └── upng.min.js
 ├── background.js
 ├── content.js
+├── store-hint.js
 ├── manifest.json
 ├── README.md
 ├── README.zh-CN.md
@@ -340,6 +345,6 @@ Please refer to the individual projects and [`THIRD_PARTY_LICENSES.md`](THIRD_PA
 
 **Status:** Personal research project / experimental browser extension
 
-**Version:** 1.4.1
+**Version:** 1.4.2
 
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-04

@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "LINE Sticker Downloader",
+    "description": "확장 프로그램 이름"
+  },
+  "extDescription": {
+    "message": "LINE STORE의 스티커와 이모티콘을 선택해 다운로드하세요. PNG·APNG를 지원하며 브라우저에서 GIF 변환도 가능합니다.",
+    "description": "확장 프로그램 설명"
+  }
+}

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>糖浆波浪 · 流速与配色调试</title>
+<style>
+  :root {
+    --s1: #94a8ff;   /* 左端色 */
+    --s2: #c6baff;   /* 中间过渡色 */
+    --s3: #ffc7e2;   /* 右端色 */
+    --s-speed: 2.2s; /* 一圈时长 */
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font-family:"Microsoft YaHei",sans-serif; background:#151519; color:#eee; }
+  h1 { font-size:21px; margin:0 0 6px; }
+  .note { color:#bbb; font-size:13px; line-height:1.75; max-width:900px; }
+
+  /* 预览区：深色聊天底，大按钮方便观察 */
+  .preview { margin-top:24px; background:#242429; border:1px solid #333; border-radius:16px;
+             padding:40px; display:flex; align-items:center; justify-content:center; min-height:150px; }
+  .btn {
+    background:linear-gradient(120deg,var(--s1) 0%,var(--s2) 25%,var(--s3) 50%,var(--s2) 75%,var(--s1) 100%);
+    background-size:220% 100%;
+    color:#fff; border:none; border-radius:14px; padding:16px 30px;
+    font-size:15px; font-weight:bold; letter-spacing:.5px; min-width:220px;
+    position:relative; overflow:hidden; box-shadow:0 6px 20px rgba(148,168,255,.45);
+    text-shadow:0 1px 2px rgba(84,72,140,.35); cursor:pointer;
+    animation:syrup-wave var(--s-speed) ease-in-out infinite;
+  }
+  .btn .lbl { position:relative; z-index:2; display:inline-flex; align-items:center; gap:10px; justify-content:center; width:100%; }
+  .spin { width:16px; height:16px; border-radius:50%; flex:none;
+          border:2px solid rgba(255,255,255,.42); border-top-color:#fff;
+          animation:spin .7s linear infinite; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  @keyframes syrup-wave { 0%,100%{background-position:0% 50%} 50%{background-position:100% 50%} }
+
+  /* 控件 */
+  .panel { margin-top:22px; display:grid; grid-template-columns:repeat(2,1fr); gap:22px; }
+  .box { background:#222228; border:1px solid #333; border-radius:14px; padding:18px 20px; }
+  .box h3 { margin:0 0 14px; font-size:14px; color:#ddd; }
+  .ctrlrow { display:flex; align-items:center; gap:12px; margin-bottom:14px; flex-wrap:wrap; }
+  .ctrlrow label { font-size:12.5px; color:#ccc; min-width:74px; }
+  input[type=range] { flex:1; min-width:140px; }
+  .val { font-size:12px; color:#8fb0c4; font-family:Consolas,monospace; min-width:52px; }
+  input[type=color] { width:42px; height:32px; border:none; border-radius:6px; background:none; cursor:pointer; padding:0; }
+  .hex { font-size:12px; color:#aaa; font-family:Consolas,monospace; }
+  .presets { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .preset { background:#33333c; color:#ddd; border:1px solid #444; border-radius:8px;
+            padding:7px 12px; font-size:12px; cursor:pointer; }
+  .preset:hover { background:#41414c; }
+  .out { margin-top:22px; background:#111318; border:1px solid #2a3a4a; border-radius:12px; padding:16px 20px; }
+  .out h3 { margin:0 0 8px; font-size:13px; color:#9fd8ff; }
+  .out code { display:block; color:#b9d4e8; font-size:12.5px; line-height:1.9; white-space:pre-wrap; font-family:Consolas,monospace; }
+  .reset { background:#3a2a2a; color:#e8b9b9; border:1px solid #5a3a3a; border-radius:8px;
+           padding:8px 14px; font-size:12px; cursor:pointer; margin-top:6px; }
+  .hint { color:#8fe0b0; font-size:12px; margin-top:10px; }
+</style>
+</head>
+<body>
+<h1>糖浆波浪 · 流速与配色实时调试</h1>
+<p class="note">
+  拖动滑块改流速、点色块改三段颜色，上方按钮实时更新（配合 spinner）。调到你喜欢的样子后，把最下方"当前参数"整段发给我，我直接合进生产代码。
+</p>
+
+<div class="preview">
+  <button class="btn" id="previewBtn"><span class="lbl"><span class="spin"></span>转换中 1/5</span></button>
+</div>
+
+<div class="panel">
+  <div class="box">
+    <h3>⏱ 流速</h3>
+    <div class="ctrlrow">
+      <label>流动一圈</label>
+      <input type="range" id="speed" min="0.8" max="5" step="0.1" value="2.2">
+      <span class="val" id="speedVal">2.2s</span>
+    </div>
+    <div class="ctrlrow">
+      <label>spinner 转圈</label>
+      <input type="range" id="spinSpeed" min="0.4" max="1.6" step="0.05" value="0.7">
+      <span class="val" id="spinVal">0.7s</span>
+    </div>
+    <p style="font-size:11.5px;color:#888;margin:4px 0 0">数值越小越快。默认：糖浆 2.2s / spinner 0.7s。</p>
+  </div>
+
+  <div class="box">
+    <h3>🎨 糖浆三段配色</h3>
+    <div class="ctrlrow">
+      <label>左端色</label>
+      <input type="color" id="c1" value="#94a8ff">
+      <span class="hex" id="c1hex">#94a8ff</span>
+    </div>
+    <div class="ctrlrow">
+      <label>中间色</label>
+      <input type="color" id="c2" value="#c6baff">
+      <span class="hex" id="c2hex">#c6baff</span>
+    </div>
+    <div class="ctrlrow">
+      <label>右端色</label>
+      <input type="color" id="c3" value="#ffc7e2">
+      <span class="hex" id="c3hex">#ffc7e2</span>
+    </div>
+    <div class="presets">
+      <button class="preset" data-p='["#94a8ff","#c6baff","#ffc7e2"]'>默认紫粉</button>
+      <button class="preset" data-p='["#7ec8e3","#a8e6cf","#ffd3b6"]'>薄荷蜜桃</button>
+      <button class="preset" data-p='["#ffb88c","#ffd3b6","#f9d423"]'>焦糖橙</button>
+      <button class="preset" data-p='["#a18cd1","#c3aed6","#fbc2eb"]'>薰衣草</button>
+    </div>
+    <button class="reset" id="reset">↺ 恢复默认</button>
+  </div>
+</div>
+
+<div class="out">
+  <h3>当前参数（调好后整段发给我）</h3>
+  <code id="params"></code>
+  <div class="hint" id="hint"></div>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const root = document.documentElement.style;
+  const DEFAULTS = { speed:2.2, spinSpeed:0.7, c1:'#94a8ff', c2:'#c6baff', c3:'#ffc7e2' };
+
+  function sync() {
+    const speed = parseFloat($('speed').value);
+    const spinSpeed = parseFloat($('spinSpeed').value);
+    const c1 = $('c1').value, c2 = $('c2').value, c3 = $('c3').value;
+    root.setProperty('--s-speed', speed + 's');
+    root.setProperty('--s1', c1);
+    root.setProperty('--s2', c2);
+    root.setProperty('--s3', c3);
+    document.querySelectorAll('.spin').forEach(s => s.style.animationDuration = spinSpeed + 's');
+    $('speedVal').textContent = speed.toFixed(1) + 's';
+    $('spinVal').textContent = spinSpeed.toFixed(2) + 's';
+    $('c1hex').textContent = c1; $('c2hex').textContent = c2; $('c3hex').textContent = c3;
+    $('params').textContent =
+      `糖浆流速: ${speed.toFixed(1)}s/圈\n` +
+      `spinner转圈: ${spinSpeed.toFixed(2)}s/圈\n` +
+      `左端色: ${c1}\n中间色: ${c2}\n右端色: ${c3}`;
+    const changed = speed!==DEFAULTS.speed || spinSpeed!==DEFAULTS.spinSpeed ||
+                    c1!==DEFAULTS.c1 || c2!==DEFAULTS.c2 || c3!==DEFAULTS.c3;
+    $('hint').textContent = changed ? '✎ 已调整，发上面这段给我即可' : '（当前是默认值）';
+  }
+
+  ['speed','spinSpeed','c1','c2','c3'].forEach(id => $(id).addEventListener('input', sync));
+
+  document.querySelectorAll('.preset').forEach(b => b.addEventListener('click', () => {
+    const [a,b2,c] = JSON.parse(b.dataset.p);
+    $('c1').value=a; $('c2').value=b2; $('c3').value=c; sync();
+  }));
+
+  $('reset').addEventListener('click', () => {
+    $('speed').value=DEFAULTS.speed; $('spinSpeed').value=DEFAULTS.spinSpeed;
+    $('c1').value=DEFAULTS.c1; $('c2').value=DEFAULTS.c2; $('c3').value=DEFAULTS.c3; sync();
+  });
+
+  sync();
+</script>
+</body>
+</html>

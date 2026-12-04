@@ -58,6 +58,17 @@
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const out = [];
     const pill = () => document.querySelector(".lc-seg i");
+    // 糖浆块宽度靠 ResizeObserver + 重试测量写入，headless 下偶尔晚到（读到 width:0px）
+    // → 断言前先等它就绪，避免假 FAIL
+    const waitPill = async (ms = 3000) => {
+      const t0 = Date.now();
+      while (Date.now() - t0 < ms) {
+        const p = pill();
+        if (p && parseFloat(p.style.width) > 0) return true;
+        await sleep(100);
+      }
+      return false;
+    };
     const btns = () => Array.from(document.querySelectorAll(".line-type-btn"));
     const gif = () => document.querySelector("#line-gif-option");
     const active = () => document.querySelector(".line-type-btn.active-type");
@@ -79,6 +90,9 @@
     out.push({ step: "面板可见", ok: getComputedStyle(panel).display === "flex" });
     out.push({ step: "分段按钮数=3", ok: btns().length === 3 });
     out.push({ step: "默认选中 animated", ok: active() && active().dataset.type === "animated" });
+    const pillReady = await waitPill();
+    out.push({ step: "糖浆块已测量（宽度>0）", ok: pillReady,
+      pill: pill() ? [pill().style.left, pill().style.width] : null });
     out.push({ step: "糖浆块与选中项对齐", ok: aligned(),
       pill: [pill().style.left, pill().style.width], btn: [active().offsetLeft, active().offsetWidth] });
     out.push({ step: "初始：仅选中项透明、其余灰底",
