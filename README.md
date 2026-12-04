@@ -20,7 +20,7 @@ If the downloader does not appear to do anything, check these first:
 
 **Demo:** tick the stickers you want, then download —
 
-![Selecting stickers and downloading them from the downloader panel](docs/demo.gif)
+<img src="docs/demo.gif" width="420" alt="Selecting stickers and downloading them from the downloader panel">
 
 If nothing happens at all, reload the page once and make sure the extension is enabled for the current site.
 
