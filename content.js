@@ -31,6 +31,9 @@
       guideStep1: "勾选贴纸",
       guideStep2: "点下载",
       storeHint: "想批量下载？进入任意一个贴纸包详情页，下载器就会出现",
+      selectTitle: "选择贴图",
+      selectedCount: "已选 {n} / {t}",
+      typeLabel: "下载类型",
     },
     "zh-TW": {
       name: "繁體中文",
@@ -60,6 +63,9 @@
       guideStep1: "勾選貼圖",
       guideStep2: "點下載",
       storeHint: "想批量下載？進入任一個貼圖包詳情頁，下載器就會出現",
+      selectTitle: "選擇貼圖",
+      selectedCount: "已選 {n} / {t}",
+      typeLabel: "下載類型",
     },
     ja: {
       name: "日本語",
@@ -90,6 +96,9 @@
       guideStep2: "ダウンロード",
       storeHint:
         "まとめてダウンロード？任意のステッカーパック詳細ページでダウンローダーが表示されます",
+      selectTitle: "ステッカーを選択",
+      selectedCount: "選択 {n} / {t}",
+      typeLabel: "ダウンロード形式",
     },
     en: {
       name: "English",
@@ -120,6 +129,9 @@
       guideStep2: "Download",
       storeHint:
         "Want to download in bulk? Open any sticker pack's product page and the downloader will appear",
+      selectTitle: "Select Stickers",
+      selectedCount: "Selected {n} / {t}",
+      typeLabel: "Download Type",
     },
     ko: {
       name: "한국어",
@@ -150,6 +162,9 @@
       guideStep2: "다운로드",
       storeHint:
         "일괄 다운로드？아무 스티커 팩 상세 페이지에서 다운로더가 나타납니다",
+      selectTitle: "스티커 선택",
+      selectedCount: "선택 {n} / {t}",
+      typeLabel: "다운로드 형식",
     },
   };
 
@@ -1002,12 +1017,13 @@
     selectHeader.style.cssText =
       "display: flex; justify-content: space-between; align-items: center;";
     const selectTitle = document.createElement("span");
-    selectTitle.textContent = "选择贴图";
+    selectTitle.id = "line-select-title";
+    selectTitle.textContent = TEXT.selectTitle;
     selectTitle.style.cssText =
       "font-size: 13px; font-weight: 600; color: #333;";
     const selectCount = document.createElement("span");
     selectCount.id = "line-select-count";
-    selectCount.textContent = "已选 0 / 0";
+    selectCount.textContent = fmt(TEXT.selectedCount, { n: 0, t: 0 });
     selectCount.style.cssText = "font-size: 12px; color: var(--lc-accent-strong);";
     selectHeader.appendChild(selectTitle);
     selectHeader.appendChild(selectCount);
@@ -1381,7 +1397,7 @@
     const total = document.querySelectorAll(".sticker-checkbox input").length;
     const countEl = document.querySelector("#line-select-count");
     if (countEl) {
-      countEl.textContent = `已选 ${checked} / ${total}`;
+      countEl.textContent = fmt(TEXT.selectedCount, { n: checked, t: total });
     }
     const downloadBtn = document.querySelector("#line-download-btn");
     if (downloadBtn && !downloadBtn.disabled) {
@@ -1398,6 +1414,12 @@
 
     const bubbleLabel = document.querySelector("#line-bubble-label");
     if (bubbleLabel) bubbleLabel.textContent = TEXT.bubbleLabel;
+
+    const selectTitleEl = document.querySelector("#line-select-title");
+    if (selectTitleEl) selectTitleEl.textContent = TEXT.selectTitle;
+
+    const typeLabelEl = document.querySelector("#line-type-label");
+    if (typeLabelEl) typeLabelEl.textContent = TEXT.typeLabel;
 
     const modeBtn = document.querySelector("#line-mode-toggle");
     if (modeBtn) {
@@ -1591,7 +1613,8 @@
     ensureGooFilter();
 
     const label = document.createElement("div");
-    label.textContent = "下载类型";
+    label.id = "line-type-label";
+    label.textContent = TEXT.typeLabel;
     label.style.cssText =
       "font-size: 13px; font-weight: 600; color: #333; margin-top: 4px;";
     panel.appendChild(label);
