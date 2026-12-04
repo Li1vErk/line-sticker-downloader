@@ -18,7 +18,9 @@ If the downloader does not appear to do anything, check these first:
 4. Tick the stickers you want, pick a content type (**Static Only / Animated Only / Both**), optionally enable **Convert animation to GIF**, then click **Download Selected**.
 5. Watch the button for progress (`n/total`, then a percentage). A successful item is unchecked automatically; a failed one stays checked and turns orange.
 
-> **Demo screenshots / GIF:** TODO — add a short capture of the bubble, the checkbox grid, and the download progress (e.g. `docs/demo.gif`) so new users can see the flow at a glance.
+**Demo:** tick the stickers you want, then download —
+
+![Selecting stickers and downloading them from the downloader panel](docs/demo.gif)
 
 If nothing happens at all, reload the page once and make sure the extension is enabled for the current site.
 
@@ -35,6 +37,8 @@ Choose exactly which stickers or emojis to download.
 - `Ctrl+A` / `⌘A` to select or deselect all
 - Download only the selected items
 - Display the current selection count
+- First-time guide: a two-step hint (**tick stickers → press Download**) appears on first use and disappears after the first successful download — ticking alone never dismisses it
+- Clicking **Download** with nothing selected shows a soft auto-dismissing hint instead of a blocking alert
 
 ### Static & Animated Content
 
@@ -58,6 +62,7 @@ The conversion:
 - Preserves animation frame timing
 - Preserves transparent backgrounds as far as GIF allows
 - Uses a custom sentinel-color approach to reduce accidental transparency of dark or black pixels
+- Applies error-diffusion (Floyd–Steinberg) dithering to semi-transparent pixels, so soft edges and gradients fade out naturally instead of being cut to a hard threshold; the noise is applied only to semi-transparent pixels and never touches fully opaque ones
 
 GIF conversion is optional. When disabled, the original animated APNG resource is downloaded instead.
 
@@ -74,6 +79,18 @@ The extension uses a compact floating bubble instead of a permanent sidebar.
 - Press `ESC` to close the panel
 
 The interface is designed to keep the LINE Store page mostly unobstructed when the downloader is not being used.
+
+### Download Feedback
+
+The download button always shows what it is doing:
+
+- While downloading, the button plays a flowing gradient with a small spinner, so a slow network or VPN never looks frozen
+- On completion the button wiggles and briefly turns green
+- Items downloaded in the current page session get a small green badge, so you can see what you already have after scrolling back
+
+### Store Pages Hint
+
+The downloader only appears on **product pages**. On sticker list, search, and category pages a small dismissible banner at the bottom reminds you to open any sticker pack's product page — that is where the downloader lives.
 
 ### Multi-language UI
 
@@ -160,6 +177,8 @@ This project uses a **sentinel-color approach** instead:
 5. Remap palette indices when necessary to avoid losing existing dark pixels.
 
 This is particularly useful for stickers containing black outlines, eyes, shadows, or other dark details.
+
+Because GIF transparency is 1-bit (a pixel is either fully opaque or fully transparent), true partial transparency cannot be preserved. Semi-transparent pixels are therefore binarized: each pixel keeps or loses transparency based on its alpha, and the boundary is softened with dithering so the transition still reads as a gradient.
 
 ### Frame Handling
 
@@ -261,7 +280,7 @@ line-sticker-downloader/
 └── .gitignore
 ```
 
-> The `demo/` directory contains standalone probes and is not part of the extension itself.
+> The `demo/` directory (local probes) is not published to the repository; `docs/demo.gif` is the only demo asset committed.
 
 ## Browser Compatibility
 

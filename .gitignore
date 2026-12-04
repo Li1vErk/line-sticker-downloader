@@ -38,10 +38,16 @@ yarn-error.log
 !icons/
 !icons/*.png
 
+# Keep the README demo capture.
+!docs/demo.gif
+
 # Temporary download folders.
 downloads/
 temp/
 tmp/
+
+# Local probes / demo sources — kept local only.
+demo/
 
 
 # ========================
